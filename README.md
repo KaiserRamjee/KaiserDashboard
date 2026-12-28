@@ -6,7 +6,7 @@ A private, single-user dashboard for organizing work and tracking the time spent
 
 Everything is organized in levels, for example **Math > Linear Algebra > Strang > Chapter 1**:
 
-- **Sections** are the broad areas. Add, rename, and reorder them under **Edit sections**.
+- **Sections** are the broad areas. Add and rename them under **Edit sections**, and drag the dots beside one to move it up or down.
 - **Subsections** are optional groups inside a section, such as a class or a topic. Add them on the section's page, and rename one by clicking its name on its own page.
 - **Items** are the things to work on in a section or subsection. To move one, along with its time, change **Section** on its page. Each has a due date, notes, links, and a list of subtasks.
 - **Subtasks** are a checklist inside an item.
@@ -116,6 +116,7 @@ src/
   lib/store.tsx      all data, live syncing, and every save
   lib/stats.ts       works out each stat's current value
   lib/days.ts        time per day and section, and unlogged time
+  lib/drag.ts        dragging a list into a new order
   lib/places.ts      where items are, and whether they're archived
   lib/colors.ts      section and calendar colors
   lib/export.ts      builds the export file
