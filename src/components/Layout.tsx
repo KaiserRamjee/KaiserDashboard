@@ -7,6 +7,7 @@ import { supabase } from '../lib/supabase'
 import { duration, formatClock } from '../lib/time'
 import { FinishDialog } from './FinishDialog'
 import { Icon } from './Icon'
+import { Info } from './Info'
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
   `block truncate rounded-lg px-3 py-2.5 text-sm md:py-2 ${isActive ? 'bg-raised text-text' : 'text-muted hover:bg-raised hover:text-text'}`
@@ -57,12 +58,17 @@ function ExportButton() {
   const { setMessage } = useStore()
   const [busy, setBusy] = useState(false)
   return (
-    <button className="mt-auto rounded-lg px-3 py-2 text-left text-sm text-muted hover:bg-raised hover:text-text" disabled={busy}
-      onClick={async () => {
-        setBusy(true)
-        await exportData().catch(() => setMessage("Couldn't export your data. Check your connection and try again."))
-        setBusy(false)
-      }}>Export data</button>
+    <div className="mt-auto flex items-center">
+      <button className="flex-1 rounded-lg px-3 py-2 text-left text-sm text-muted hover:bg-raised hover:text-text" disabled={busy}
+        onClick={async () => {
+          setBusy(true)
+          await exportData().catch(() => setMessage("Couldn't export your data. Check your connection and try again."))
+          setBusy(false)
+        }}>Export data</button>
+      <Info label="What does exporting do?">
+        <p>Downloads a backup copy of everything here as one file. Nothing on the site changes.</p>
+      </Info>
+    </div>
   )
 }
 
