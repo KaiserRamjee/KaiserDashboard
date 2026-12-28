@@ -52,3 +52,17 @@ export function useAutosave(saved: string, save: (value: string) => Promise<unkn
     onBlur: flush,
   }
 }
+
+/** An on/off choice remembered on this device. Off until it's turned on. */
+export function useRemembered(key: string): [boolean, (on: boolean) => void] {
+  const read = () => {
+    try { return localStorage.getItem(key) === 'on' } catch { return false }
+  }
+  const [state, setState] = useState(() => ({ key, on: read() }))
+  // A different key, such as another section's, has its own choice.
+  if (state.key !== key) setState({ key, on: read() })
+  return [state.on, (on) => {
+    setState({ key, on })
+    try { on ? localStorage.setItem(key, 'on') : localStorage.removeItem(key) } catch { /* Still works until the page closes. */ }
+  }]
+}

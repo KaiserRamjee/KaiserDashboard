@@ -1,8 +1,11 @@
-import { Link } from 'react-router'
+import { useMemo } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { Calendar } from '../components/Calendar'
 import { ItemRow, DueDate } from '../components/ItemRow'
 import { LogTimeButton } from '../components/LogTimeButton'
 import { Sessions } from '../components/Sessions'
 import { Empty } from '../components/ui'
+import { logByDay } from '../lib/days'
 import { useNow } from '../lib/hooks'
 import { useStore } from '../lib/store'
 import { addDays, dayOf, durationOnDay, formatDuration } from '../lib/time'
@@ -78,6 +81,22 @@ export function Home() {
           <Sessions sessions={todays} now={now} showItem onDay={today} />
         </section>
       )}
+
+      <HomeCalendar />
     </div>
+  )
+}
+
+/** Separate from Home so it isn't redrawn every second while the stopwatch runs. */
+function HomeCalendar() {
+  const { sessions, data } = useStore()
+  const navigate = useNavigate()
+  const now = useNow(false)
+  const log = useMemo(() => logByDay(sessions, data.items, now), [sessions, data.items, now])
+  return (
+    <section>
+      <h2 className="heading">Last 12 months</h2>
+      <Calendar log={log} today={dayOf(now)} selected={null} onSelect={(day) => navigate(`/stats?range=day&date=${day}`)} />
+    </section>
   )
 }

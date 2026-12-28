@@ -10,7 +10,7 @@ Everything is organized in three levels, for example **Books > Strang > Chapter 
 - **Items** are the things to work on in a section. Each has a due date, notes, links, and a list of subtasks.
 - **Subtasks** are a checklist inside an item.
 
-**Home** shows the time logged today, a link to every section with its number of items, what's overdue or due in the next two weeks, and a start button for the items used most recently.
+**Home** shows the time logged today, a link to every section with its number of items, what's overdue or due in the next two weeks, a start button for the items used most recently, and the purple calendar. Clicking a day on it opens that day in Stats.
 
 ### The stopwatch
 
@@ -48,6 +48,8 @@ Going to sleep after midnight counts those hours toward the next day, the same w
 ### Archive
 
 **Archive** on an item or a section moves it out of the way with its notes, stats, and time. The Archive page can search all of it, and **Restore** puts anything back where it was. Archiving a section archives everything in it.
+
+A section's page also has **Show archived** and **Hide archived** for its own archived items. They start hidden, and each device remembers the choice for each section.
 
 ### Export
 

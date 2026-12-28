@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
 import { useParams } from 'react-router'
-import { ArchiveButton, ArchivedNotice } from '../components/Archiving'
+import { ArchiveButton, ArchivedNotice, RestoreButton } from '../components/Archiving'
 import { DueDate, ItemRow } from '../components/ItemRow'
 import { AddForm, Empty, MoveButtons } from '../components/ui'
-import { useNow } from '../lib/hooks'
+import { useNow, useRemembered } from '../lib/hooks'
 import { useStore } from '../lib/store'
-import { dayOf, duration, formatDuration } from '../lib/time'
+import { dayOf, duration, formatDayInline, formatDuration } from '../lib/time'
 import { NotFound } from './NotFound'
 
 export function SectionPage() {
@@ -13,6 +13,7 @@ export function SectionPage() {
   const { data, sessions, running, add, reorder } = useStore()
   const now = useNow(Boolean(running))
   const [ordering, setOrdering] = useState(false)
+  const [showArchived, setShowArchived] = useRemembered(`show-archived-${id}`)
   const totals = useMemo(() => {
     const map: Record<string, number> = {}
     for (const s of sessions) map[s.item_id] = (map[s.item_id] ?? 0) + duration(s, now)
@@ -24,6 +25,9 @@ export function SectionPage() {
   const list = Object.values(data.items)
     .filter((i) => i.section_id === id && !i.archived_at)
     .sort((a, b) => a.sort_order - b.sort_order || Date.parse(a.created_at) - Date.parse(b.created_at))
+  const archived = Object.values(data.items)
+    .filter((i) => i.section_id === id && i.archived_at)
+    .sort((a, b) => Date.parse(b.archived_at!) - Date.parse(a.archived_at!))
   const ids = list.map((i) => i.id)
   const today = dayOf(now)
 
@@ -50,6 +54,21 @@ export function SectionPage() {
       ) : <Empty>{section.archived_at ? 'No items in this section.' : 'No items yet. Add the first one below.'}</Empty>}
       {!section.archived_at && <AddForm key={id} label="New item" onAdd={(name) =>
         add('items', { section_id: id, name, sort_order: Math.max(0, ...list.map((i) => i.sort_order)) + 1 })} />}
+
+      {archived.length > 0 && (
+        <section>
+          <button className="btn btn-quiet" aria-expanded={showArchived} onClick={() => setShowArchived(!showArchived)}>
+            {showArchived ? 'Hide' : 'Show'} archived ({archived.length})
+          </button>
+          {showArchived && (
+            <ul className="panel mt-3">{archived.map((i) => (
+              <ItemRow key={i.id} item={i}
+                detail={`${formatDuration(totals[i.id] ?? 0)} · Archived ${formatDayInline(dayOf(Date.parse(i.archived_at!)), today)}`}
+                extra={!section.archived_at && <RestoreButton table="items" id={i.id} name={i.name} />} />
+            ))}</ul>
+          )}
+        </section>
+      )}
     </div>
   )
 }
