@@ -20,6 +20,11 @@ export function Home() {
 
   const todays = sessions.filter((s) => durationOnDay(s, today, now) > 0 || !s.ended_at)
   const total = todays.reduce((sum, s) => sum + durationOnDay(s, today, now), 0)
+  const sectionToday: Record<string, number> = {}
+  for (const s of todays) {
+    const id = data.items[s.item_id]?.section_id
+    if (id) sectionToday[id] = (sectionToday[id] ?? 0) + durationOnDay(s, today, now)
+  }
 
   const horizon = addDays(today, DUE_SOON_DAYS)
   const due = items
@@ -45,11 +50,15 @@ export function Home() {
           <h2 id="home-sections" className="heading">Sections</h2>
           <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">{sections.map((s) => {
             const count = items.filter((i) => i.section_id === s.id).length
+            const time = sectionToday[s.id] ?? 0
             return (
               <li key={s.id}>
-                <Link to={`/section/${s.id}`} className="panel flex min-h-11 items-center justify-between gap-2 px-3.5 text-sm font-medium hover:bg-raised">
-                  <span className="truncate">{s.name}</span>
-                  {count > 0 && <span className="font-normal text-muted tabular-nums"><span className="sr-only">, items: </span>{count}</span>}
+                <Link to={`/section/${s.id}`} className="panel block px-3.5 py-2.5 text-sm hover:bg-raised">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="truncate font-medium">{s.name}</span>
+                    {count > 0 && <span className="text-muted tabular-nums"><span className="sr-only">, items: </span>{count}</span>}
+                  </span>
+                  <span className={`block tabular-nums ${time ? 'text-accent-text' : 'text-muted'}`}>{formatDuration(time)} today</span>
                 </Link>
               </li>
             )

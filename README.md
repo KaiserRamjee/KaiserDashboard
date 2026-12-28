@@ -10,7 +10,7 @@ Everything is organized in three levels, for example **Books > Strang > Chapter 
 - **Items** are the things to work on in a section. Each has a due date, notes, links, and a list of subtasks.
 - **Subtasks** are a checklist inside an item.
 
-**Home** shows the time logged today, a link to every section with its number of items, what's overdue or due in the next two weeks, a start button for the items used most recently, and the purple calendar. Clicking a day on it opens that day in Stats.
+**Home** shows the time logged today, a link to every section with its number of items and time logged today, what's overdue or due in the next two weeks, a start button for the items used most recently, and the purple calendar. Clicking a day on it opens that day in Stats.
 
 ### The stopwatch
 
