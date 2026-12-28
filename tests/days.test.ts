@@ -13,21 +13,21 @@ const session = (item_id: string, from: string, to: string | null) =>
 const day = (log: any, d: string, hours = usual as (d: string) => Hours, now = LATER) => summarize(log, d, d, hours, now)
 
 describe('time awake', () => {
-  it('is 14 hours by default', () => expect(awakeOn('2026-12-28', usual, LATER)).toBe(14 * H))
+  it('is 16 hours by default', () => expect(awakeOn('2026-12-28', usual, LATER)).toBe(16 * H))
   it('only counts today up to now', () => {
-    expect(awakeOn('2026-12-28', usual, at('2026-12-28T10:00'))).toBe(2 * H)
+    expect(awakeOn('2026-12-28', usual, at('2026-12-28T10:00'))).toBe(4 * H)
     expect(awakeOn('2026-12-28', usual, at('2026-12-28T06:00'))).toBe(0)
     expect(awakeOn('2026-12-29', usual, at('2026-12-28T10:00'))).toBe(0)
   })
   it('gives time after midnight to the next day', () => {
     const late = withDay('2026-12-28', { wake: '08:00', sleep: '01:00' })
     expect(awakeOn('2026-12-28', late, LATER)).toBe(16 * H)
-    expect(awakeOn('2026-12-29', late, LATER)).toBe(15 * H)
+    expect(awakeOn('2026-12-29', late, LATER)).toBe(17 * H)
   })
   it('treats midnight as the end of the day', () => {
     const late = withDay('2026-12-28', { wake: '08:00', sleep: '00:00' })
     expect(awakeOn('2026-12-28', late, LATER)).toBe(16 * H)
-    expect(awakeOn('2026-12-29', late, LATER)).toBe(14 * H)
+    expect(awakeOn('2026-12-29', late, LATER)).toBe(16 * H)
   })
   it("doesn't count an all-nighter twice", () => {
     const late = withDay('2026-12-28', { wake: '08:00', sleep: '07:59' })
@@ -44,12 +44,12 @@ describe('time awake', () => {
 describe('unlogged time', () => {
   it('subtracts work outside the day hours too', () => {
     const log = logByDay([session('a', '2026-12-28T23:00', '2026-12-29T00:00')], items, LATER)
-    expect(day(log, '2026-12-28')).toMatchObject({ logged: H, unlogged: 13 * H })
+    expect(day(log, '2026-12-28')).toMatchObject({ logged: H, unlogged: 15 * H })
   })
   it('never goes below zero, and one long day cannot cancel out another', () => {
     const log = logByDay([session('a', '2026-12-28T00:00', '2026-12-28T20:00')], items, LATER)
     expect(day(log, '2026-12-28').unlogged).toBe(0)
-    expect(summarize(log, '2026-12-28', '2026-12-29', usual, LATER).unlogged).toBe(14 * H)
+    expect(summarize(log, '2026-12-28', '2026-12-29', usual, LATER).unlogged).toBe(16 * H)
   })
   it('splits sessions at midnight, by section', () => {
     const log = logByDay([session('a', '2026-12-28T22:00', '2026-12-29T01:00'), session('b', '2026-12-29T09:00', '2026-12-29T10:00')], items, LATER)
@@ -63,11 +63,11 @@ describe('unlogged time', () => {
   it('counts a running session, and today only up to now', () => {
     const now = at('2026-12-28T12:00')
     const log = logByDay([session('a', '2026-12-28T11:00', null)], items, now)
-    expect(day(log, '2026-12-28', usual, now)).toMatchObject({ logged: H, unlogged: 3 * H })
+    expect(day(log, '2026-12-28', usual, now)).toMatchObject({ logged: H, unlogged: 5 * H })
   })
   it('starts from the first logged day', () => {
     const log = logByDay([session('a', '2026-12-28T10:00', '2026-12-28T11:00')], items, LATER)
-    expect(summarize(log, '2026-12-01', '2026-12-28', usual, LATER).unlogged).toBe(13 * H)
+    expect(summarize(log, '2026-12-01', '2026-12-28', usual, LATER).unlogged).toBe(15 * H)
     expect(summarize(new Map(), '2026-12-01', '2026-12-28', usual, LATER).unlogged).toBe(0)
   })
 })

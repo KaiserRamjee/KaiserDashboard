@@ -3,7 +3,7 @@ import type { Item, Session } from './types'
 
 /** Wake and sleep as HH:mm. A sleep time earlier than the wake time means the next day. */
 export type Hours = { wake: string; sleep: string }
-export const USUAL_HOURS: Hours = { wake: '08:00', sleep: '22:00' }
+export const USUAL_HOURS: Hours = { wake: '06:00', sleep: '22:00' }
 
 export type Range = 'day' | 'week' | 'month' | 'all'
 

@@ -42,7 +42,7 @@ Stopping the stopwatch on an item with stats asks for the new numbers. The time 
 - **The calendar** has a square for each day of the last year, brighter purple for more hours. Click one to see that day and its sessions.
 - **The pie chart** shows time per section for a day, week, month, or all time, with subsections listed under their section. Weeks start on Sunday. Archived sections still count.
 - **Unlogged time** is the time awake minus all logged time. Work outside those hours still counts as logged. It never goes below zero for a day, today only counts up to now, and days before the first logged session don't count.
-- **Usual hours** sets the normal wake-up and sleep time, 8am to 10pm to start. Changing it also changes past days that don't have their own hours. **Change hours** on a single day sets different times for just that day.
+- **Usual hours** sets the normal wake-up and sleep time, 6am to 10pm to start. Changing it also changes past days that don't have their own hours. **Change hours** on a single day sets different times for just that day.
 
 Going to sleep after midnight counts those hours toward the next day, the same way sessions split.
 
