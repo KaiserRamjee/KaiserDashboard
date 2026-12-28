@@ -93,6 +93,19 @@ export const formatTime = (ms: number) => timeFormat.format(ms)
 
 const dayFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' })
 const dayYearFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' })
+/** "20:00" -> "8:00 PM" */
+export function formatTimeOfDay(time: string): string {
+  const [h, m] = time.split(':')
+  return `${Number(h) % 12 || 12}:${m} ${Number(h) < 12 ? 'AM' : 'PM'}`
+}
+
+const shortFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' })
+const monthFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' })
+/** "Dec 28" */
+export const formatShortDay = (day: string) => shortFormat.format(new Date(day + 'T00:00:00Z'))
+/** "December 2026" */
+export const formatMonth = (day: string) => monthFormat.format(new Date(day + 'T00:00:00Z'))
+
 /** Like formatDay, but fits after other words: "Due tomorrow". */
 export function formatDayInline(day: string, today: string): string {
   const text = formatDay(day, today)

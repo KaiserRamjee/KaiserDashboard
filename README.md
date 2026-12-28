@@ -34,6 +34,17 @@ An item can track its own numbers, such as pages read or weight lifted. Each sta
 
 Stopping the stopwatch on an item with stats asks for the new numbers. The time is already saved by then, so it's fine to skip. They can also be filled in or changed later by editing the session. Moving a session to an item with a stat of the same name brings the number along.
 
+### Stats page
+
+**Stats** in the menu shows where the time went.
+
+- **The calendar** has a square for each day of the last year, brighter purple for more hours. Click one to see that day and its sessions.
+- **The pie chart** shows time per section for a day, week, month, or all time. Weeks start on Sunday. Archived sections still count.
+- **Unlogged time** is the time awake minus all logged time. Work outside those hours still counts as logged. It never goes below zero for a day, today only counts up to now, and days before the first logged session don't count.
+- **Usual hours** sets the normal wake-up and sleep time, 8am to 10pm to start. Changing it also changes past days that don't have their own hours. **Change hours** on a single day sets different times for just that day.
+
+Going to sleep after midnight counts those hours toward the next day, the same way sessions split.
+
 ### Archive
 
 **Archive** on an item or a section moves it out of the way with its notes, stats, and time. The Archive page can search all of it, and **Restore** puts anything back where it was. Archiving a section archives everything in it.
@@ -44,9 +55,11 @@ Stopping the stopwatch on an item with stats asks for the new numbers. The time 
 
 ### Status
 
+All three planned steps are done:
+
 - [x] **Step 1:** sign-in, sections, items, subtasks, stopwatch, session editing
 - [x] **Step 2:** manual logging, custom stats, archive, data export
-- [ ] **Step 3:** stats page, wake and sleep times, purple calendar
+- [x] **Step 3:** stats page, wake and sleep times, purple calendar
 
 ## How it works
 
@@ -75,6 +88,8 @@ There is no server code. The browser talks straight to Supabase, and the databas
 | `sessions` | One stretch of time on an item | item, optional subtask, start, stop, note |
 | `stat_definitions` | One custom stat on an item | name, unit, adds up or latest value |
 | `stat_entries` | One number for one stat in one session | stat, session, value |
+| `settings` | The usual day | wake, sleep |
+| `day_overrides` | Different hours for one day | day, wake, sleep |
 
 Deleting a subtask keeps the time logged on it. A session and its stats are saved in one step (`save_session` in the database), so one can't be saved without the other.
 
@@ -94,12 +109,14 @@ src/
   components/        shared pieces: layout, stopwatch bar, session editor, rows
   lib/store.tsx      all data, live syncing, and every save
   lib/stats.ts       works out each stat's current value
+  lib/days.ts        time per day and section, and unlogged time
+  lib/colors.ts      section and calendar colors
   lib/export.ts      builds the export file
   lib/time.ts        Eastern time, durations, midnight splitting
   lib/hooks.ts       ticking clock and save-as-you-type
   index.css          colors and shared styles
 supabase/migrations/ the database setup, run in number order
-tests/               database rules, time math, and stats
+tests/               database rules, time math, stats, and unlogged time
 vercel.json          hosting settings
 ```
 

@@ -33,6 +33,10 @@ export type StatDefinition = Row & { item_id: string; name: string; unit: string
 /** One value for one stat in one session. */
 export type StatEntry = Row & { item_id: string; stat_id: string; session_id: string; value: number }
 
+/** Wake and sleep are Eastern times like 08:00:00. */
+export type Settings = Row & { wake: string; sleep: string }
+export type DayOverride = Row & { day: string; wake: string; sleep: string }
+
 export type Tables = {
   sections: Section
   items: Item
@@ -40,5 +44,7 @@ export type Tables = {
   sessions: Session
   stat_definitions: StatDefinition
   stat_entries: StatEntry
+  settings: Settings
+  day_overrides: DayOverride
 }
 export type TableName = keyof Tables

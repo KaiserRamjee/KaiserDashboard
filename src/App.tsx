@@ -11,6 +11,7 @@ import { ItemPage } from './pages/ItemPage'
 import { NotFound } from './pages/NotFound'
 import { SectionPage } from './pages/SectionPage'
 import { SignIn } from './pages/SignIn'
+import { StatsPage } from './pages/StatsPage'
 
 export function App() {
   const [auth, setAuth] = useState<AuthSession | null | undefined>(undefined)
@@ -38,6 +39,7 @@ export function App() {
           <Route path="sections" element={<EditSections />} />
           <Route path="section/:id" element={<SectionPage />} />
           <Route path="item/:id" element={<ItemPage />} />
+          <Route path="stats" element={<StatsPage />} />
           <Route path="archive" element={<Archive />} />
           <Route path="*" element={<NotFound />} />
         </Route>

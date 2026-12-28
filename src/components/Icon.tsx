@@ -5,7 +5,8 @@ const PATHS = {
   down: 'M12 5v14M6 13l6 6 6-6',
   close: 'M6 6l12 12M18 6L6 18',
   menu: 'M4 7h16M4 12h16M4 17h16',
-  plus: 'M12 5v14M5 12h14',
+  left: 'M15 5l-7 7 7 7',
+  right: 'M9 5l7 7-7 7',
 }
 
 export function Icon({ name, size = 18 }: { name: keyof typeof PATHS; size?: number }) {

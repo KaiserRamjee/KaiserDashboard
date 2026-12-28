@@ -4,7 +4,7 @@ import { beforeAll, beforeEach, afterEach, describe, expect, it } from 'vitest'
 
 const ME = '11111111-1111-1111-1111-111111111111'
 const OTHER = '22222222-2222-2222-2222-222222222222'
-const TABLES = ['sections', 'items', 'subtasks', 'sessions', 'stat_definitions', 'stat_entries']
+const TABLES = ['sections', 'items', 'subtasks', 'sessions', 'stat_definitions', 'stat_entries', 'settings', 'day_overrides']
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 
 let db: PGlite
@@ -33,10 +33,11 @@ beforeAll(async () => {
   await db.exec(read('./supabase-stub.sql'))
   await db.exec(read('../supabase/migrations/001_core.sql'))
   await db.exec(read('../supabase/migrations/002_stats.sql'))
+  await db.exec(read('../supabase/migrations/003_day_hours.sql'))
   await db.exec(`insert into auth.users (id) values ('${ME}'), ('${OTHER}')`)
 })
 beforeEach(() => as('authenticated', ME))
-afterEach(() => db.exec('reset role; truncate sections cascade;'))
+afterEach(() => db.exec('reset role; truncate sections, settings, day_overrides cascade;'))
 
 describe('security', () => {
   it('has row level security on every public table', async () => {
@@ -53,6 +54,8 @@ describe('security', () => {
     const session = await one('select * from start_timer($1)', [item.id])
     const stat = await makeStat(item.id, 'Pages')
     await save(session.id, {}, { [stat.id]: 5 })
+    await db.query('insert into settings default values')
+    await db.query(`insert into day_overrides (day, wake, sleep) values ('2026-01-01', '09:00', '01:00')`)
     await as('authenticated', OTHER)
     for (const t of TABLES) {
       expect((await db.query(`select * from ${t}`)).rows).toHaveLength(0)
@@ -197,4 +200,16 @@ describe('saving a session with stats', () => {
     await db.query('delete from sessions where id = $1', [session.id])
     expect((await db.query('select * from stat_entries')).rows).toHaveLength(0)
   })
+})
+
+it('keeps one usual day, and one override per date', async () => {
+  const usual = `insert into settings (wake, sleep) values ('07:00', '23:00')
+    on conflict (user_id) do update set wake = excluded.wake, sleep = excluded.sleep`
+  await db.query('insert into settings default values')
+  await db.query(usual)
+  expect((await db.query('select wake, sleep from settings')).rows).toEqual([{ wake: '07:00:00', sleep: '23:00:00' }])
+  const day = `insert into day_overrides (day, wake, sleep) values ('2026-01-01', '09:00', '01:00')`
+  await db.query(day)
+  await expect(db.query(day)).rejects.toThrow()
+  await expect(db.query(`update settings set sleep = wake`)).rejects.toThrow()
 })

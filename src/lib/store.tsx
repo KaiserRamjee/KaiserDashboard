@@ -1,13 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { USUAL_HOURS, type Hours } from './days'
 import { statValues } from './stats'
 import { supabase } from './supabase'
-import type { Item, Session, StatEntry, TableName, Tables } from './types'
+import type { DayOverride, Item, Session, Settings, StatEntry, TableName, Tables } from './types'
 
 // All data is loaded once and kept in memory. Every change, whether made here
 // or on another device, comes back as a row and goes through applyRow.
 
 type Data = { [T in TableName]: Record<string, Tables[T]> }
-const EMPTY: Data = { sections: {}, items: {}, subtasks: {}, sessions: {}, stat_definitions: {}, stat_entries: {} }
+const EMPTY: Data = {
+  sections: {}, items: {}, subtasks: {}, sessions: {}, stat_definitions: {}, stat_entries: {}, settings: {}, day_overrides: {},
+}
 const TABLES = Object.keys(EMPTY) as TableName[]
 const PAGE = 1000 // Supabase returns at most this many rows per request.
 
@@ -145,7 +148,15 @@ function useStoreValue() {
         if (row) apply(table, row)
         return row
       },
-      async remove(table: 'subtasks' | 'sessions' | 'stat_definitions', id: string) {
+      /** Saves the hours for one day, or the usual hours when day is null. */
+      async saveHours(day: string | null, hours: Hours) {
+        const table = day ? 'day_overrides' : 'settings'
+        const row = await attempt<Settings & DayOverride>(() => supabase.from(table)
+          .upsert((day ? { day, ...hours } : hours) as never, { onConflict: day ? 'user_id,day' : 'user_id' }).select().single())
+        if (row) apply(table, row)
+        return row
+      },
+      async remove(table: 'subtasks' | 'sessions' | 'stat_definitions' | 'day_overrides', id: string) {
         const row = await attempt(() => supabase.from(table).delete().eq('id', id).select())
         if (row) drop(table, id)
         return Boolean(row)
@@ -221,9 +232,17 @@ function useStoreValue() {
     }
   }, [data])
 
+  const hours = useMemo(() => {
+    const clean = (h: Hours): Hours => ({ wake: h.wake.slice(0, 5), sleep: h.sleep.slice(0, 5) })
+    const saved = Object.values(data.settings)[0]
+    const usual = saved ? clean(saved) : USUAL_HOURS
+    const byDay = new Map(Object.values(data.day_overrides).map((o) => [o.day, { ...clean(o), id: o.id }]))
+    return { usual, override: (day: string) => byDay.get(day), on: (day: string): Hours => byDay.get(day) ?? usual }
+  }, [data.settings, data.day_overrides])
+
   const running = lists.sessions.find((s) => !s.ended_at) ?? null
 
-  return { data, ...lists, running, finishing, setFinishing, status, message, setMessage, load, ...actions }
+  return { data, ...lists, hours, running, finishing, setFinishing, status, message, setMessage, load, ...actions }
 }
 
 type Store = ReturnType<typeof useStoreValue>
