@@ -1,0 +1,54 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+/** The current time, refreshed every second while something is running. */
+export function useNow(fast: boolean): number {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    setNow(Date.now())
+    const id = setInterval(() => setNow(Date.now()), fast ? 1000 : 15_000)
+    return () => clearInterval(id)
+  }, [fast])
+  return now
+}
+
+/**
+ * Text that saves itself shortly after typing stops, and right away on blur or
+ * when leaving the page. While there are unsaved edits, changes from other
+ * devices don't replace what's being typed.
+ */
+export function useAutosave(saved: string, save: (value: string) => Promise<unknown>, required = false) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const latest = useRef({ draft, saved, save })
+  latest.current = { draft, saved, save }
+  const timer = useRef<number>(undefined)
+
+  const flush = useCallback(async () => {
+    clearTimeout(timer.current)
+    const { draft, saved, save } = latest.current
+    if (draft === null) return
+    if (draft === saved || (required && !draft.trim())) return setDraft(null)
+    const ok = await save(draft)
+    // Keep the draft if saving failed or more was typed in the meantime.
+    if (ok) setDraft((d) => (d === draft ? null : d))
+  }, [required])
+
+  useEffect(() => {
+    const onHide = () => { if (document.visibilityState === 'hidden') flush() }
+    document.addEventListener('visibilitychange', onHide)
+    return () => {
+      document.removeEventListener('visibilitychange', onHide)
+      flush()
+    }
+  }, [flush])
+
+  return {
+    value: draft ?? saved,
+    onChange: (e: { target: { value: string } }) => {
+      setDraft(e.target.value)
+      clearTimeout(timer.current)
+      // A required field waits for blur, so clearing it to retype isn't undone.
+      if (!required) timer.current = window.setTimeout(flush, 800)
+    },
+    onBlur: flush,
+  }
+}

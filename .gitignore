@@ -1,0 +1,12 @@
+node_modules
+dist
+.vercel
+*.log
+.DS_Store
+
+# Keys and personal data never go in the repo
+.env
+.env.*
+!.env.example
+*.local.sql
+kaiserdashboard-export*

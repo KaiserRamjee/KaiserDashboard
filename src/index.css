@@ -1,0 +1,35 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-bg: #0f0d15;
+  --color-panel: #17141f;
+  --color-raised: #211d2c;
+  --color-line: #2e293b;
+  --color-text: #ece9f3;
+  --color-muted: #a39db3;
+  --color-accent: #7c3aed;
+  --color-accent-hover: #8b5cf6;
+  --color-accent-text: #b79bff;
+  --color-danger: #ff8a8a;
+}
+
+@layer base {
+  body {
+    @apply bg-bg text-text antialiased;
+    color-scheme: dark;
+  }
+  button, select { cursor: pointer; }
+  button:disabled { cursor: default; }
+  :focus-visible { outline: 2px solid var(--color-accent-hover); outline-offset: 2px; }
+}
+
+@layer components {
+  /* 16px text stops iPhones from zooming in when a field is tapped. */
+  .field { @apply w-full min-w-0 rounded-lg border border-line bg-bg px-3 py-2 text-base placeholder:text-muted sm:text-sm; }
+  .btn { @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-3.5 text-sm font-medium transition-colors disabled:opacity-50; }
+  .btn-primary { @apply bg-accent text-white hover:bg-accent-hover; }
+  .btn-quiet { @apply bg-raised text-text hover:bg-line; }
+  .icon-btn { @apply inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-raised hover:text-text disabled:opacity-30; }
+  .panel { @apply rounded-xl border border-line bg-panel; }
+  .heading { @apply mb-2 text-sm font-medium text-muted; }
+}

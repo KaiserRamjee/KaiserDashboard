@@ -1,0 +1,147 @@
+import { useState, type FormEvent } from 'react'
+import { Link, useParams } from 'react-router'
+import { Icon } from '../components/Icon'
+import { Sessions } from '../components/Sessions'
+import { AddForm, Empty, MoveButtons, TimerButton } from '../components/ui'
+import { useAutosave, useNow } from '../lib/hooks'
+import { cleanUrl } from '../lib/links'
+import { useStore } from '../lib/store'
+import { duration, formatDuration } from '../lib/time'
+import type { Item, Subtask } from '../lib/types'
+import { NotFound } from './NotFound'
+
+export function ItemPage() {
+  const { id = '' } = useParams()
+  const item = useStore().data.items[id]
+  // The key resets every field when moving between items.
+  return item ? <ItemDetail key={id} item={item} /> : <NotFound />
+}
+
+function ItemDetail({ item }: { item: Item }) {
+  const { data, sessions, running, update } = useStore()
+  const now = useNow(Boolean(running))
+  const mine = sessions.filter((s) => s.item_id === item.id)
+  const total = mine.reduce((sum, s) => sum + duration(s, now), 0)
+  const section = data.sections[item.section_id]
+  const name = useAutosave(item.name, (v) => update('items', item.id, { name: v.trim() }), true)
+  const notes = useAutosave(item.notes, (v) => update('items', item.id, { notes: v }))
+  const due = useAutosave(item.due_date ?? '', (v) => update('items', item.id, { due_date: v || null }))
+
+  return (
+    <div className="space-y-8">
+      <header>
+        <Link to={`/section/${item.section_id}`} className="text-sm text-muted hover:text-text">{section?.name}</Link>
+        <div className="flex items-center gap-3">
+          <input aria-label="Item name" maxLength={200} {...name}
+            className="-mx-2 min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 text-2xl font-semibold hover:border-line focus:border-line" />
+          <TimerButton itemId={item.id} name={item.name} />
+        </div>
+        <p className="text-sm text-muted">{formatDuration(total)} total</p>
+      </header>
+
+      <Subtasks item={item} />
+
+      <section className="space-y-4">
+        <label className="block"><span className="heading block">Due date</span>
+          <input type="date" className="field max-w-48" {...due} />
+        </label>
+        <label className="block"><span className="heading block">Notes</span>
+          <textarea rows={5} className="field field-sizing-content min-h-32" placeholder="Saves as you type" {...notes} />
+        </label>
+        <Links item={item} />
+      </section>
+
+      <section>
+        <h2 className="heading">Sessions</h2>
+        {mine.length ? <Sessions sessions={mine} now={now} /> : <Empty>No time logged yet. Press start to begin.</Empty>}
+      </section>
+    </div>
+  )
+}
+
+function Subtasks({ item }: { item: Item }) {
+  const { subtasks, add, reorder } = useStore()
+  const [editing, setEditing] = useState(false)
+  const list = subtasks.filter((s) => s.item_id === item.id)
+  const ids = list.map((s) => s.id)
+  return (
+    <section>
+      <div className="flex min-h-10 items-center justify-between">
+        <h2 className="text-sm font-medium text-muted">Subtasks</h2>
+        {list.length > 0 && <button className="btn btn-quiet" onClick={() => setEditing(!editing)}>{editing ? 'Done' : 'Edit'}</button>}
+      </div>
+      {list.length > 0 && <ul className="panel my-2">{list.map((s) => (
+        <li key={s.id} className="flex items-center gap-2 border-b border-line py-1.5 pr-3 pl-4 last:border-0">
+          {editing ? <SubtaskEdit subtask={s} ids={ids} onMove={(next) => reorder('subtasks', next)} /> : <SubtaskView subtask={s} />}
+        </li>
+      ))}</ul>}
+      <AddForm label="New subtask" onAdd={(name) =>
+        add('subtasks', { item_id: item.id, name, sort_order: Math.max(0, ...list.map((s) => s.sort_order)) + 1 })} />
+    </section>
+  )
+}
+
+function SubtaskView({ subtask }: { subtask: Subtask }) {
+  const { update } = useStore()
+  return (
+    <>
+      <label className="flex min-h-10 min-w-0 flex-1 cursor-pointer items-center gap-3">
+        <input type="checkbox" className="size-5 shrink-0 accent-accent" checked={subtask.done}
+          onChange={(e) => update('subtasks', subtask.id, { done: e.target.checked })} />
+        <span className={`min-w-0 break-words ${subtask.done ? 'text-muted line-through' : ''}`}>{subtask.name}</span>
+      </label>
+      <TimerButton itemId={subtask.item_id} subtaskId={subtask.id} name={subtask.name} />
+    </>
+  )
+}
+
+function SubtaskEdit({ subtask, ids, onMove }: { subtask: Subtask; ids: string[]; onMove: (ids: string[]) => void }) {
+  const { update, remove } = useStore()
+  const name = useAutosave(subtask.name, (v) => update('subtasks', subtask.id, { name: v.trim() }), true)
+  return (
+    <>
+      <input className="field" aria-label="Subtask name" maxLength={200} {...name} />
+      <MoveButtons ids={ids} id={subtask.id} name={subtask.name} onMove={onMove} />
+      <button className="icon-btn" aria-label={`Delete ${subtask.name}`} onClick={() => remove('subtasks', subtask.id)}><Icon name="close" /></button>
+    </>
+  )
+}
+
+function Links({ item }: { item: Item }) {
+  const { update } = useStore()
+  const [url, setUrl] = useState('')
+  const [label, setLabel] = useState('')
+  const [error, setError] = useState('')
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    const clean = cleanUrl(url)
+    if (!clean) return setError('Enter a web address, like example.com.')
+    setError('')
+    if (await update('items', item.id, { links: [...item.links, { url: clean, label: label.trim() }] })) {
+      setUrl('')
+      setLabel('')
+    }
+  }
+
+  return (
+    <div>
+      <h2 className="heading">Links</h2>
+      {item.links.length > 0 && <ul className="panel mb-2">{item.links.map((link, i) => (
+        <li key={i} className="flex items-center gap-2 border-b border-line py-1 pr-2 pl-4 last:border-0">
+          <a href={cleanUrl(link.url) ?? undefined} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-sm text-accent-text hover:underline">
+            {link.label || link.url.replace(/^https?:\/\//, '').replace(/\/$/, '')}
+          </a>
+          <button className="icon-btn" aria-label={`Remove link ${link.label || link.url}`}
+            onClick={() => update('items', item.id, { links: item.links.filter((_, n) => n !== i) })}><Icon name="close" /></button>
+        </li>
+      ))}</ul>}
+      <form onSubmit={submit} className="flex flex-wrap gap-2 sm:flex-nowrap">
+        <input className="field sm:flex-1" inputMode="url" placeholder="Web address" aria-label="Web address" value={url} onChange={(e) => setUrl(e.target.value)} />
+        <input className="field flex-1" placeholder="Name (optional)" aria-label="Link name" value={label} onChange={(e) => setLabel(e.target.value)} />
+        <button className="btn btn-quiet" disabled={!url.trim()}>Add</button>
+      </form>
+      {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
+    </div>
+  )
+}

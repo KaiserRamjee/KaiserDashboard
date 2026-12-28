@@ -1,0 +1,61 @@
+import { ItemRow, DueDate } from '../components/ItemRow'
+import { Sessions } from '../components/Sessions'
+import { Empty } from '../components/ui'
+import { useNow } from '../lib/hooks'
+import { useStore } from '../lib/store'
+import { addDays, dayOf, durationOnDay, formatDuration } from '../lib/time'
+
+const DUE_SOON_DAYS = 14
+const RECENT_COUNT = 6
+
+export function Home() {
+  const { items, sessions, data, running } = useStore()
+  const now = useNow(Boolean(running))
+  const today = dayOf(now)
+
+  const todays = sessions.filter((s) => durationOnDay(s, today, now) > 0 || !s.ended_at)
+  const total = todays.reduce((sum, s) => sum + durationOnDay(s, today, now), 0)
+
+  const horizon = addDays(today, DUE_SOON_DAYS)
+  const due = items
+    .filter((i) => i.due_date && i.due_date <= horizon)
+    .sort((a, b) => a.due_date!.localeCompare(b.due_date!))
+
+  const active = new Map(items.map((i) => [i.id, i]))
+  const recentIds = [...new Set(sessions.map((s) => s.item_id))].filter((id) => active.has(id)).slice(0, RECENT_COUNT)
+  const sectionName = (id: string) => data.sections[id]?.name
+
+  return (
+    <div className="space-y-8">
+      <header>
+        <h1 className="text-sm font-medium text-muted">Logged today</h1>
+        <p className="text-4xl font-semibold tabular-nums">{formatDuration(total)}</p>
+      </header>
+
+      <section>
+        <h2 className="heading">Due soon</h2>
+        {due.length ? (
+          <ul className="panel">{due.map((i) => (
+            <ItemRow key={i.id} item={i} detail={<><DueDate date={i.due_date!} today={today} /> · {sectionName(i.section_id)}</>} />
+          ))}</ul>
+        ) : <Empty>Nothing due in the next two weeks.</Empty>}
+      </section>
+
+      <section>
+        <h2 className="heading">Recent</h2>
+        {recentIds.length ? (
+          <ul className="panel">{recentIds.map((id) => (
+            <ItemRow key={id} item={active.get(id)!} detail={sectionName(active.get(id)!.section_id)} />
+          ))}</ul>
+        ) : <Empty>Open a section, add an item, and press start. It will show up here.</Empty>}
+      </section>
+
+      {todays.length > 0 && (
+        <section>
+          <h2 className="heading">Today's sessions</h2>
+          <Sessions sessions={todays} now={now} showItem onDay={today} />
+        </section>
+      )}
+    </div>
+  )
+}
