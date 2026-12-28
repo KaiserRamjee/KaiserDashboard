@@ -5,6 +5,7 @@ import { ItemRow, DueDate } from '../components/ItemRow'
 import { LogTimeButton } from '../components/LogTimeButton'
 import { Sessions } from '../components/Sessions'
 import { Empty } from '../components/ui'
+import { Upcoming } from '../components/Upcoming'
 import { logByDay } from '../lib/days'
 import { useNow } from '../lib/hooks'
 import { placeName } from '../lib/places'
@@ -65,6 +66,8 @@ export function Home() {
           })}</ul>
         </nav>
       )}
+
+      <Upcoming />
 
       <section>
         <h2 className="heading">Due soon</h2>

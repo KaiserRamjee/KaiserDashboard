@@ -31,6 +31,7 @@ export function Layout() {
       <nav aria-label="Sections" className={`${open ? 'flex' : 'hidden'} fixed inset-x-0 top-[3.6rem] bottom-0 z-20 flex-col gap-0.5 overflow-y-auto bg-bg p-3 pb-28 md:sticky md:top-0 md:flex md:h-dvh md:border-r md:border-line md:pb-3`}>
         <Link to="/" className="mb-3 hidden px-3 pt-2 font-semibold md:block">KaiserDashboard</Link>
         <NavLink to="/" end className={navClass}>Home</NavLink>
+        <NavLink to="/calendar" className={navClass}>Calendar</NavLink>
         <NavLink to="/stats" className={navClass}>Stats</NavLink>
         <p className="mt-4 mb-1 px-3 text-xs text-muted">Sections</p>
         {sections.map((s) => <NavLink key={s.id} to={`/section/${s.id}`} className={navClass}>{s.name}</NavLink>)}
@@ -42,7 +43,7 @@ export function Layout() {
           onClick={() => supabase.auth.signOut({ scope: 'local' })}>Sign out</button>
       </nav>
 
-      <main className="mx-auto w-full max-w-3xl min-w-0 px-4 py-6 pb-32 md:px-8 md:py-10 md:pb-32">
+      <main className={`mx-auto w-full ${pathname === '/calendar' ? 'max-w-6xl' : 'max-w-3xl'} min-w-0 px-4 py-6 pb-32 md:px-8 md:py-10 md:pb-32`}>
         {status === 'ready' ? <Outlet />
           : status === 'loading' ? <p className="text-muted">Loading…</p>
           : <div className="space-y-3"><p className="text-muted">Your data didn't load.</p>

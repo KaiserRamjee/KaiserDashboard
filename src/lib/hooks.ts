@@ -13,6 +13,20 @@ export function useNow(fast: boolean): number {
   return now
 }
 
+/** Whether the window is wide enough for the menu to stay open beside the page. */
+export function useWide(): boolean {
+  const query = '(min-width: 768px)'
+  const [wide, setWide] = useState(() => matchMedia(query).matches)
+  useEffect(() => {
+    const media = matchMedia(query)
+    const onChange = () => setWide(media.matches)
+    onChange()
+    media.addEventListener('change', onChange)
+    return () => media.removeEventListener('change', onChange)
+  }, [])
+  return wide
+}
+
 /** All time logged on each item, by item id. */
 export function useItemTotals(now: number): Record<string, number> {
   const { sessions } = useStore()

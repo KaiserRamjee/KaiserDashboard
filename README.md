@@ -13,7 +13,7 @@ Everything is organized in levels, for example **Math > Linear Algebra > Strang 
 
 To change the order of any of these, drag the dots beside one up or down. Sections always show the dots under **Edit sections**. Items and subsections show them after clicking **Reorder**, and subtasks after clicking **Edit**.
 
-**Home** shows the time logged today, a link to every section with its number of items and time logged today, what's overdue or due in the next two weeks, a start button for the items used most recently, and the purple calendar. Clicking a day on it opens that day in Stats.
+**Home** shows the time logged today, a link to every section with its number of items and time logged today, what's overdue or due in the next two weeks, a start button for the items used most recently, and the purple calendar. Once Google Calendar is connected, it also lists today's and tomorrow's events. Clicking a day on it opens that day in Stats.
 
 ### The stopwatch
 
@@ -36,6 +36,12 @@ An item can track its own numbers, such as pages read or weight lifted. Each sta
 - **Latest value** shows the number from the most recent session.
 
 Stopping the stopwatch on an item with stats asks for the new numbers. The time is already saved by then, so it's fine to skip. They can also be filled in or changed later by editing the session. Moving a session to an item with a stat of the same name brings the number along.
+
+### Calendar
+
+**Calendar** in the menu shows Google Calendar events next to the due dates from here, a week at a time, or three days at a time on a phone. Click an event for its details, or a due date to open that item.
+
+It only shows events. Adding and changing them happens in Google Calendar, and changes can take a while to show up because Google decides how often it updates the link this reads. Google Tasks aren't included.
 
 ### Stats page
 
@@ -77,7 +83,9 @@ All three planned steps are done:
         └── app files come from Vercel, which rebuilds on each push to GitHub
 ```
 
-There is no server code. The browser talks straight to Supabase, and the database decides what is allowed.
+The browser talks straight to Supabase, and the database decides what is allowed. The only server code is for the calendar.
+
+**The calendar.** `api/calendar.js` runs on Vercel. It checks with Supabase that the request comes from a signed-in account, downloads the calendar from its secret Google link, and sends back only the days being shown (`server/ics.js` reads the file and works out repeating events). The link never reaches the browser, and no events are saved in the database.
 
 **Loading and syncing.** After sign-in, the app loads all the data into memory (`src/lib/store.tsx`). Every change is saved to the database, which then announces it to the other open devices. The app also reloads when a device reconnects or the tab is reopened, so nothing missed while offline stays missing.
 
@@ -106,6 +114,7 @@ Deleting a subtask keeps the time logged on it. A session and its stats are save
 - New signups are turned off in Supabase, so only the existing account can sign in.
 - Row Level Security is on for every table. Each row belongs to an account, and the database refuses to show or change it for anyone else.
 - The Supabase URL and publishable key end up in the browser, which is what they're designed for. They grant nothing without signing in. The Supabase **secret** key is never used and should never be added to this project.
+- The Google Calendar link lives only in Vercel's settings. Anyone who has it can read the calendar, so don't share it or put it in the repo. If it gets out, **Reset** it in Google Calendar's settings and put the new one in Vercel.
 - Keys live in `.env.local` and in Vercel's settings. Git ignores `.env.local` and any file ending in `.local.sql`.
 
 ### Files
@@ -118,6 +127,7 @@ src/
   lib/store.tsx      all data, live syncing, and every save
   lib/stats.ts       works out each stat's current value
   lib/days.ts        time per day and section, and unlogged time
+  lib/events.ts      loads calendar events and places them on the week
   lib/drag.ts        dragging a list into a new order
   lib/places.ts      where items are, and whether they're archived
   lib/colors.ts      section and calendar colors
@@ -125,8 +135,10 @@ src/
   lib/time.ts        Eastern time, durations, midnight splitting
   lib/hooks.ts       ticking clock and save-as-you-type
   index.css          colors and shared styles
+api/calendar.js      the only server code: sends calendar events to the app
+server/ics.js        reads Google's calendar file
 supabase/migrations/ the database setup, run in number order
-tests/               database rules, time math, stats, and unlogged time
+tests/               database rules, time math, stats, unlogged time, and the calendar
 vercel.json          hosting settings
 ```
 
@@ -154,6 +166,15 @@ Needs [Node.js](https://nodejs.org).
 2. Add the same two values from `.env.local` as environment variables, then deploy.
 
 Every push to `main` deploys again.
+
+### 4. Google Calendar (optional)
+
+1. On a computer, open [Google Calendar](https://calendar.google.com), then **Settings**. Pick the calendar under **Settings for my calendars** and choose **Integrate calendar**.
+2. Copy the **Secret address in iCal format**.
+3. In Vercel, open the project's **Settings > Environment Variables**. Add one named `GOOGLE_CALENDAR_ICS_URL` with that address as the value.
+4. Redeploy from the **Deployments** tab, because new values only apply to new deployments.
+
+The calendar doesn't load under `npm run dev`, which only runs the browser side.
 
 ## Commands
 
