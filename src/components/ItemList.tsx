@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { useDragOrder } from '../lib/drag'
 import { useItemTotals, useRemembered } from '../lib/hooks'
 import { byOrder, endOf } from '../lib/places'
 import { useStore } from '../lib/store'
@@ -7,7 +8,7 @@ import { dayOf, formatDayInline, formatDuration } from '../lib/time'
 import type { Section, Subsection } from '../lib/types'
 import { RestoreButton } from './Archiving'
 import { DueDate, ItemRow } from './ItemRow'
-import { AddForm, Empty, MoveButtons } from './ui'
+import { AddForm, DragHandle, Empty } from './ui'
 
 /** A section's own items, or a subsection's: the list, a form to add one, and the archived ones. */
 export function ItemList({ section, subsection, now }: { section: Section; subsection?: Subsection; now: number }) {
@@ -22,7 +23,7 @@ export function ItemList({ section, subsection, now }: { section: Section; subse
 
   const here = Object.values(data.items).filter((i) => i.section_id === section.id && i.subsection_id === (subsection?.id ?? null))
   const list = here.filter((i) => !i.archived_at).sort(byOrder)
-  const ids = list.map((i) => i.id)
+  const { row, handle } = useDragOrder(list.map((i) => i.id), (ids) => reorder('items', ids))
   const newestFirst = (a: { archived_at: string | null }, b: { archived_at: string | null }) => Date.parse(b.archived_at!) - Date.parse(a.archived_at!)
   const archived = here.filter((i) => i.archived_at).sort(newestFirst)
   const archivedSubsections = subsection ? []
@@ -41,9 +42,9 @@ export function ItemList({ section, subsection, now }: { section: Section; subse
         </div>
         {list.length ? (
           <ul className="panel">{list.map((i) => (
-            <ItemRow key={i.id} item={i}
+            <ItemRow key={i.id} item={i} row={row(i.id)}
               detail={<>{formatDuration(totals[i.id] ?? 0)}{i.due_date && <> · <DueDate date={i.due_date} today={today} /></>}</>}
-              extra={ordering && <MoveButtons ids={ids} id={i.id} name={i.name} onMove={(next) => reorder('items', next)} />} />
+              extra={ordering && <DragHandle name={i.name} {...handle(i.id)} />} />
           ))}</ul>
         ) : <Empty>{closed ? 'No items here.' : 'No items yet. Add the first one below.'}</Empty>}
       </section>

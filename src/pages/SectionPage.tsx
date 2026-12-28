@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ArchiveButton, ArchivedNotice } from '../components/Archiving'
 import { ItemList } from '../components/ItemList'
-import { AddForm, MoveButtons } from '../components/ui'
+import { AddForm, DragHandle } from '../components/ui'
+import { useDragOrder } from '../lib/drag'
 import { useItemTotals, useNow } from '../lib/hooks'
 import { byOrder, endOf } from '../lib/places'
 import { useStore } from '../lib/store'
@@ -36,7 +37,7 @@ function Subsections({ section, now }: { section: Section; now: number }) {
   const [ordering, setOrdering] = useState(false)
   const [adding, setAdding] = useState(false)
   const list = Object.values(data.subsections).filter((s) => s.section_id === section.id && !s.archived_at).sort(byOrder)
-  const ids = list.map((s) => s.id)
+  const { row, handle } = useDragOrder(list.map((s) => s.id), (ids) => reorder('subsections', ids))
   const items = Object.values(data.items)
   if (section.archived_at && !list.length) return null
 
@@ -61,12 +62,12 @@ function Subsections({ section, now }: { section: Section; now: number }) {
           const count = inside.filter((i) => !i.archived_at).length
           const time = inside.reduce((sum, i) => sum + (totals[i.id] ?? 0), 0)
           return (
-            <li key={s.id} className="flex items-center gap-2 border-b border-line py-2 pr-3 pl-4 last:border-0">
+            <li key={s.id} className="flex items-center gap-2 border-b border-line py-2 pr-3 pl-4 last:border-0" {...row(s.id)}>
               <Link to={`/subsection/${s.id}`} className="min-w-0 flex-1 py-1">
                 <span className="block truncate font-medium">{s.name}</span>
                 <span className="block truncate text-sm text-muted">{count} {count === 1 ? 'item' : 'items'} · {formatDuration(time)}</span>
               </Link>
-              {ordering && <MoveButtons ids={ids} id={s.id} name={s.name} onMove={(next) => reorder('subsections', next)} />}
+              {ordering && <DragHandle name={s.name} {...handle(s.id)} />}
             </li>
           )
         })}</ul>

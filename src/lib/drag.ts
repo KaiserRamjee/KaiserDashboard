@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, ty
 import { flushSync } from 'react-dom'
 
 type Drag = { id: string; from: number; to: number; dy: number; shift: number }
+export type RowProps = { style?: CSSProperties; 'data-dragging'?: boolean }
 type Grab = { y: number; startY: number; from: number; rows: DOMRect[] }
 
 const EDGE = 80 // Dragging this close to the top or bottom of the screen scrolls the page.
@@ -75,9 +76,9 @@ export function useDragOrder(ids: string[], onMove: (ids: string[]) => void) {
   }, [id, order])
 
   return {
-    row(rowId: string): { style?: CSSProperties } {
+    row(rowId: string): RowProps {
       if (!drag) return {}
-      if (rowId === drag.id) return { style: { position: 'relative', zIndex: 10, transform: `translateY(${drag.dy}px)` } }
+      if (rowId === drag.id) return { 'data-dragging': true, style: { position: 'relative', zIndex: 10, transform: `translateY(${drag.dy}px)` } }
       const at = ids.indexOf(rowId)
       const by = at > drag.from && at <= drag.to ? -drag.shift : at < drag.from && at >= drag.to ? drag.shift : 0
       return { style: { transform: `translateY(${by}px)`, transition: 'transform 150ms' } }

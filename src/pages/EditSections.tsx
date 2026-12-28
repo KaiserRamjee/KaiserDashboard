@@ -1,5 +1,4 @@
-import { Icon } from '../components/Icon'
-import { AddForm } from '../components/ui'
+import { AddForm, DragHandle } from '../components/ui'
 import { useDragOrder } from '../lib/drag'
 import { useAutosave } from '../lib/hooks'
 import { useStore } from '../lib/store'
@@ -15,8 +14,7 @@ export function EditSections() {
         {sections.map((s) => (
           <li key={s.id} className="flex items-center gap-2" {...row(s.id)}>
             <NameField section={s} />
-            <button className="icon-btn cursor-grab touch-none select-none active:cursor-grabbing"
-              aria-label={`Move ${s.name}. Drag, or press up or down.`} {...handle(s.id)}><Icon name="grip" size={20} /></button>
+            <DragHandle name={s.name} {...handle(s.id)} />
           </li>
         ))}
       </ul>

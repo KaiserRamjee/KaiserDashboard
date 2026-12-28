@@ -6,10 +6,12 @@ A private, single-user dashboard for organizing work and tracking the time spent
 
 Everything is organized in levels, for example **Math > Linear Algebra > Strang > Chapter 1**:
 
-- **Sections** are the broad areas. Add and rename them under **Edit sections**, and drag the dots beside one to move it up or down.
+- **Sections** are the broad areas. Add and rename them under **Edit sections**.
 - **Subsections** are optional groups inside a section, such as a class or a topic. Add them on the section's page, and rename one by clicking its name on its own page.
 - **Items** are the things to work on in a section or subsection. To move one, along with its time, change **Section** on its page. Each has a due date, notes, links, and a list of subtasks.
 - **Subtasks** are a checklist inside an item.
+
+To change the order of any of these, drag the dots beside one up or down. Sections always show the dots under **Edit sections**. Items and subsections show them after clicking **Reorder**, and subtasks after clicking **Edit**.
 
 **Home** shows the time logged today, a link to every section with its number of items and time logged today, what's overdue or due in the next two weeks, a start button for the items used most recently, and the purple calendar. Clicking a day on it opens that day in Stats.
 

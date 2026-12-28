@@ -31,5 +31,7 @@
   .btn-quiet { @apply bg-raised text-text hover:bg-line; }
   .icon-btn { @apply inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-raised hover:text-text disabled:opacity-30; }
   .panel { @apply rounded-xl border border-line bg-panel; }
+  /* Rows in a panel are see-through, so the one being dragged needs a background. */
+  .panel > [data-dragging] { @apply rounded-lg border-transparent bg-raised; }
   .heading { @apply mb-2 text-sm font-medium text-muted; }
 }

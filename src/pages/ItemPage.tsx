@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ArchiveButton, ArchivedNotice } from '../components/Archiving'
 import { Icon } from '../components/Icon'
@@ -6,7 +6,8 @@ import { PlaceSelect } from '../components/PlaceSelect'
 import { LogTimeButton } from '../components/LogTimeButton'
 import { Sessions } from '../components/Sessions'
 import { Stats } from '../components/Stats'
-import { AddForm, DeleteButton, Empty, MoveButtons, TimerButton } from '../components/ui'
+import { AddForm, DeleteButton, DragHandle, Empty, TimerButton } from '../components/ui'
+import { useDragOrder } from '../lib/drag'
 import { useAutosave, useNow } from '../lib/hooks'
 import { cleanUrl } from '../lib/links'
 import { archivedAt } from '../lib/places'
@@ -96,7 +97,7 @@ function Subtasks({ item, archived }: { item: Item; archived: boolean }) {
   const { subtasks, add, reorder } = useStore()
   const [editing, setEditing] = useState(false)
   const list = subtasks.filter((s) => s.item_id === item.id)
-  const ids = list.map((s) => s.id)
+  const { row, handle } = useDragOrder(list.map((s) => s.id), (ids) => reorder('subtasks', ids))
   return (
     <section>
       <div className="flex min-h-10 items-center justify-between">
@@ -104,8 +105,8 @@ function Subtasks({ item, archived }: { item: Item; archived: boolean }) {
         {list.length > 0 && <button className="btn btn-quiet" onClick={() => setEditing(!editing)}>{editing ? 'Done' : 'Edit'}</button>}
       </div>
       {list.length > 0 && <ul className="panel my-2">{list.map((s) => (
-        <li key={s.id} className="flex items-center gap-2 border-b border-line py-1.5 pr-3 pl-4 last:border-0">
-          {editing ? <SubtaskEdit subtask={s} ids={ids} onMove={(next) => reorder('subtasks', next)} /> : <SubtaskView subtask={s} archived={archived} />}
+        <li key={s.id} className="flex items-center gap-2 border-b border-line py-1.5 pr-3 pl-4 last:border-0" {...row(s.id)}>
+          {editing ? <SubtaskEdit subtask={s} handle={<DragHandle name={s.name} {...handle(s.id)} />} /> : <SubtaskView subtask={s} archived={archived} />}
         </li>
       ))}</ul>}
       <AddForm label="New subtask" onAdd={(name) =>
@@ -128,13 +129,13 @@ function SubtaskView({ subtask, archived }: { subtask: Subtask; archived: boolea
   )
 }
 
-function SubtaskEdit({ subtask, ids, onMove }: { subtask: Subtask; ids: string[]; onMove: (ids: string[]) => void }) {
+function SubtaskEdit({ subtask, handle }: { subtask: Subtask; handle: ReactNode }) {
   const { update, remove } = useStore()
   const name = useAutosave(subtask.name, (v) => update('subtasks', subtask.id, { name: v.trim() }), true)
   return (
     <>
       <input className="field" aria-label="Subtask name" maxLength={200} {...name} />
-      <MoveButtons ids={ids} id={subtask.id} name={subtask.name} onMove={onMove} />
+      {handle}
       <button className="icon-btn" aria-label={`Delete ${subtask.name}`} onClick={() => remove('subtasks', subtask.id)}><Icon name="close" /></button>
     </>
   )

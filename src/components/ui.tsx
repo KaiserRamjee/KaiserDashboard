@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { useStore } from '../lib/store'
 import { Icon } from './Icon'
 
@@ -40,19 +40,11 @@ export function AddForm({ label, onAdd }: { label: string; onAdd: (name: string)
   )
 }
 
-/** Up and down buttons. They work the same with a mouse, a thumb, or a keyboard. */
-export function MoveButtons({ ids, id, name, onMove }: { ids: string[]; id: string; name: string; onMove: (ids: string[]) => void }) {
-  const at = ids.indexOf(id)
-  const move = (to: number) => {
-    const next = ids.filter((x) => x !== id)
-    next.splice(to, 0, id)
-    onMove(next)
-  }
+/** The dots that drag a row up or down. Pass it handle() from useDragOrder. */
+export function DragHandle({ name, ...handle }: { name: string } & ComponentProps<'button'>) {
   return (
-    <span className="flex">
-      <button className="icon-btn" disabled={at <= 0} onClick={() => move(at - 1)} aria-label={`Move ${name} up`}><Icon name="up" /></button>
-      <button className="icon-btn" disabled={at === ids.length - 1} onClick={() => move(at + 1)} aria-label={`Move ${name} down`}><Icon name="down" /></button>
-    </span>
+    <button type="button" className="icon-btn cursor-grab touch-none select-none active:cursor-grabbing"
+      aria-label={`Move ${name}. Drag, or press up or down.`} {...handle}><Icon name="grip" size={20} /></button>
   )
 }
 
