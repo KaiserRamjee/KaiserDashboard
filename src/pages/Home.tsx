@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { ItemRow, DueDate } from '../components/ItemRow'
 import { LogTimeButton } from '../components/LogTimeButton'
 import { Sessions } from '../components/Sessions'
@@ -10,7 +11,7 @@ const DUE_SOON_DAYS = 14
 const RECENT_COUNT = 6
 
 export function Home() {
-  const { items, sessions, data, running } = useStore()
+  const { sections, items, sessions, data, running } = useStore()
   const now = useNow(Boolean(running))
   const today = dayOf(now)
 
@@ -35,6 +36,23 @@ export function Home() {
         </div>
         {items.length > 0 && <LogTimeButton itemId={recentIds[0] ?? items[0].id} />}
       </header>
+
+      {sections.length > 0 && (
+        <nav aria-labelledby="home-sections">
+          <h2 id="home-sections" className="heading">Sections</h2>
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">{sections.map((s) => {
+            const count = items.filter((i) => i.section_id === s.id).length
+            return (
+              <li key={s.id}>
+                <Link to={`/section/${s.id}`} className="panel flex min-h-11 items-center justify-between gap-2 px-3.5 text-sm font-medium hover:bg-raised">
+                  <span className="truncate">{s.name}</span>
+                  {count > 0 && <span className="font-normal text-muted tabular-nums"><span className="sr-only">, items: </span>{count}</span>}
+                </Link>
+              </li>
+            )
+          })}</ul>
+        </nav>
+      )}
 
       <section>
         <h2 className="heading">Due soon</h2>
