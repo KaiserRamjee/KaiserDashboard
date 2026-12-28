@@ -4,8 +4,12 @@ export type Link = { label: string; url: string }
 
 export type Section = Row & { name: string; sort_order: number; archived_at: string | null }
 
+export type Subsection = Row & { section_id: string; name: string; sort_order: number; archived_at: string | null }
+
 export type Item = Row & {
   section_id: string
+  /** Null means directly in the section. */
+  subsection_id: string | null
   name: string
   notes: string
   links: Link[]
@@ -39,6 +43,7 @@ export type DayOverride = Row & { day: string; wake: string; sleep: string }
 
 export type Tables = {
   sections: Section
+  subsections: Subsection
   items: Item
   subtasks: Subtask
   sessions: Session

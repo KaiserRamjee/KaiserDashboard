@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useStore } from './store'
+import { duration } from './time'
 
 /** The current time, refreshed every second while something is running. */
 export function useNow(fast: boolean): number {
@@ -9,6 +11,16 @@ export function useNow(fast: boolean): number {
     return () => clearInterval(id)
   }, [fast])
   return now
+}
+
+/** All time logged on each item, by item id. */
+export function useItemTotals(now: number): Record<string, number> {
+  const { sessions } = useStore()
+  return useMemo(() => {
+    const totals: Record<string, number> = {}
+    for (const s of sessions) totals[s.item_id] = (totals[s.item_id] ?? 0) + duration(s, now)
+    return totals
+  }, [sessions, now])
 }
 
 /**

@@ -4,10 +4,11 @@ A private, single-user dashboard for organizing work and tracking the time spent
 
 ## What it does
 
-Everything is organized in three levels, for example **Books > Strang > Chapter 1**:
+Everything is organized in levels, for example **Math > Linear Algebra > Strang > Chapter 1**:
 
 - **Sections** are the broad areas. Add, rename, and reorder them under **Edit sections**.
-- **Items** are the things to work on in a section. Each has a due date, notes, links, and a list of subtasks.
+- **Subsections** are optional groups inside a section, such as a class or a topic. Add them on the section's page, and rename one by clicking its name on its own page.
+- **Items** are the things to work on in a section or subsection. To move one, along with its time, change **Section** on its page. Each has a due date, notes, links, and a list of subtasks.
 - **Subtasks** are a checklist inside an item.
 
 **Home** shows the time logged today, a link to every section with its number of items and time logged today, what's overdue or due in the next two weeks, a start button for the items used most recently, and the purple calendar. Clicking a day on it opens that day in Stats.
@@ -39,7 +40,7 @@ Stopping the stopwatch on an item with stats asks for the new numbers. The time 
 **Stats** in the menu shows where the time went.
 
 - **The calendar** has a square for each day of the last year, brighter purple for more hours. Click one to see that day and its sessions.
-- **The pie chart** shows time per section for a day, week, month, or all time. Weeks start on Sunday. Archived sections still count.
+- **The pie chart** shows time per section for a day, week, month, or all time, with subsections listed under their section. Weeks start on Sunday. Archived sections still count.
 - **Unlogged time** is the time awake minus all logged time. Work outside those hours still counts as logged. It never goes below zero for a day, today only counts up to now, and days before the first logged session don't count.
 - **Usual hours** sets the normal wake-up and sleep time, 8am to 10pm to start. Changing it also changes past days that don't have their own hours. **Change hours** on a single day sets different times for just that day.
 
@@ -47,9 +48,9 @@ Going to sleep after midnight counts those hours toward the next day, the same w
 
 ### Archive
 
-**Archive** on an item or a section moves it out of the way with its notes, stats, and time. The Archive page can search all of it, and **Restore** puts anything back where it was. Archiving a section archives everything in it.
+**Archive** on an item, subsection, or section moves it out of the way with its notes, stats, and time. The Archive page can search all of it, and **Restore** puts anything back where it was. Archiving a section or subsection archives everything in it.
 
-A section's page also has **Show archived** and **Hide archived** for its own archived items. They start hidden, and each device remembers the choice for each section.
+Section and subsection pages also have **Show archived** and **Hide archived** for what's archived there. They start hidden, and each device remembers the choice for each page.
 
 ### Export
 
@@ -85,7 +86,8 @@ There is no server code. The browser talks straight to Supabase, and the databas
 | Table | What a row is | Main columns |
 |---|---|---|
 | `sections` | One section | name, order, archived date |
-| `items` | One item in a section | name, notes, links, due date, order, archived date |
+| `subsections` | One optional group in a section | section, name, order, archived date |
+| `items` | One item in a section, or in one of its subsections | name, notes, links, due date, order, archived date |
 | `subtasks` | One checklist line in an item | name, done, order |
 | `sessions` | One stretch of time on an item | item, optional subtask, start, stop, note |
 | `stat_definitions` | One custom stat on an item | name, unit, adds up or latest value |
@@ -112,6 +114,7 @@ src/
   lib/store.tsx      all data, live syncing, and every save
   lib/stats.ts       works out each stat's current value
   lib/days.ts        time per day and section, and unlogged time
+  lib/places.ts      where items are, and whether they're archived
   lib/colors.ts      section and calendar colors
   lib/export.ts      builds the export file
   lib/time.ts        Eastern time, durations, midnight splitting

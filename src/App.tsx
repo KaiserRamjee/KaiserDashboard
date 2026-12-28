@@ -12,6 +12,7 @@ import { NotFound } from './pages/NotFound'
 import { SectionPage } from './pages/SectionPage'
 import { SignIn } from './pages/SignIn'
 import { StatsPage } from './pages/StatsPage'
+import { SubsectionPage } from './pages/SubsectionPage'
 
 export function App() {
   const [auth, setAuth] = useState<AuthSession | null | undefined>(undefined)
@@ -38,6 +39,7 @@ export function App() {
           <Route index element={<Home />} />
           <Route path="sections" element={<EditSections />} />
           <Route path="section/:id" element={<SectionPage />} />
+          <Route path="subsection/:id" element={<SubsectionPage />} />
           <Route path="item/:id" element={<ItemPage />} />
           <Route path="stats" element={<StatsPage />} />
           <Route path="archive" element={<Archive />} />

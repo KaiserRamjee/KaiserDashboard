@@ -7,7 +7,7 @@ const at = (text: string) => fromInput(text)!
 const LATER = at('2027-06-01T00:00')
 const usual = () => USUAL_HOURS
 const withDay = (day: string, hours: Hours) => (d: string) => (d === day ? hours : USUAL_HOURS)
-const items = { a: { section_id: 'math' }, b: { section_id: 'books' } } as any
+const items = { a: { section_id: 'math' }, b: { section_id: 'books' }, c: { section_id: 'math', subsection_id: 'algebra' } } as any
 const session = (item_id: string, from: string, to: string | null) =>
   ({ item_id, started_at: new Date(at(from)).toISOString(), ended_at: to && new Date(at(to)).toISOString() }) as any
 const day = (log: any, d: string, hours = usual as (d: string) => Hours, now = LATER) => summarize(log, d, d, hours, now)
@@ -53,8 +53,12 @@ describe('unlogged time', () => {
   })
   it('splits sessions at midnight, by section', () => {
     const log = logByDay([session('a', '2026-12-28T22:00', '2026-12-29T01:00'), session('b', '2026-12-29T09:00', '2026-12-29T10:00')], items, LATER)
-    expect([...day(log, '2026-12-28').sections]).toEqual([['math', 2 * H]])
-    expect([...day(log, '2026-12-29').sections]).toEqual([['math', H], ['books', H]])
+    expect([...day(log, '2026-12-28').groups]).toEqual([['math', 2 * H]])
+    expect([...day(log, '2026-12-29').groups]).toEqual([['math', H], ['books', H]])
+  })
+  it('keeps a subsection separate from its section', () => {
+    const log = logByDay([session('a', '2026-12-28T09:00', '2026-12-28T10:00'), session('c', '2026-12-28T10:00', '2026-12-28T12:00')], items, LATER)
+    expect([...day(log, '2026-12-28').groups]).toEqual([['math', H], ['algebra', 2 * H]])
   })
   it('counts a running session, and today only up to now', () => {
     const now = at('2026-12-28T12:00')

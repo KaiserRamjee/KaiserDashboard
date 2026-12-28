@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { exportData } from '../lib/export'
 import { useNow } from '../lib/hooks'
+import { placeName } from '../lib/places'
 import { useStore } from '../lib/store'
 import { supabase } from '../lib/supabase'
 import { duration, formatClock } from '../lib/time'
@@ -84,7 +85,7 @@ function TimerBar() {
       <div className="mx-auto flex max-w-3xl items-center gap-4 px-4 py-3 md:px-8">
         <Link to={`/item/${running.item_id}`} className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{item?.name}</span>
-          <span className="block truncate text-xs text-muted">{subtask?.name ?? data.sections[item?.section_id]?.name}</span>
+          <span className="block truncate text-xs text-muted">{subtask?.name ?? placeName(data, item)}</span>
         </Link>
         <span role="timer" className="text-xl font-semibold tabular-nums">{formatClock(duration(running, now))}</span>
         <button className="btn btn-primary" onClick={() => stopTimer(running.id)}><Icon name="stop" />Stop</button>

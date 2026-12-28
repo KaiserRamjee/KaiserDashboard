@@ -2,10 +2,11 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { RestoreButton } from '../components/Archiving'
 import { Empty } from '../components/ui'
-import { useNow } from '../lib/hooks'
+import { useItemTotals, useNow } from '../lib/hooks'
+import { archivedAt, placeName } from '../lib/places'
 import { formatStat } from '../lib/stats'
-import { archivedAt, useStore } from '../lib/store'
-import { dayOf, duration, formatDayInline, formatDuration } from '../lib/time'
+import { useStore } from '../lib/store'
+import { dayOf, formatDayInline, formatDuration } from '../lib/time'
 
 export function Archive() {
   const { data, sessions, subtasks, stats, statValues, running } = useStore()
@@ -13,36 +14,44 @@ export function Archive() {
   const today = dayOf(now)
   const [search, setSearch] = useState('')
 
-  const sections = Object.values(data.sections).filter((s) => s.archived_at)
+  // Sections and subsections, each with the items inside it.
+  const groups = [
+    ...Object.values(data.sections).map((s) => ({
+      ...s, table: 'sections' as const, place: '', restorable: true,
+      inside: Object.values(data.items).filter((i) => i.section_id === s.id),
+    })),
+    ...Object.values(data.subsections).map((s) => ({
+      ...s, table: 'subsections' as const, place: data.sections[s.section_id]?.name ?? '',
+      // One in an archived section comes back with the section.
+      restorable: !data.sections[s.section_id]?.archived_at,
+      inside: Object.values(data.items).filter((i) => i.subsection_id === s.id),
+    })),
+  ].filter((g) => g.archived_at)
   const items = Object.values(data.items).filter((i) => archivedAt(data, i))
 
-  const totals = useMemo(() => {
-    const map: Record<string, number> = {}
-    for (const s of sessions) map[s.item_id] = (map[s.item_id] ?? 0) + duration(s, now)
-    return map
-  }, [sessions, now])
+  const totals = useItemTotals(now)
 
   // Everything written about an item, so a search can match any of it.
   const text = useMemo(() => {
     const map: Record<string, string> = {}
     const put = (id: string, ...words: string[]) => { map[id] = `${map[id] ?? ''} ${words.join(' ')}`.toLowerCase() }
-    for (const i of Object.values(data.items)) put(i.id, i.name, i.notes, data.sections[i.section_id]?.name ?? '', ...i.links.flatMap((l) => [l.label, l.url]))
+    for (const i of Object.values(data.items)) put(i.id, i.name, i.notes, placeName(data, i), ...i.links.flatMap((l) => [l.label, l.url]))
     for (const s of subtasks) put(s.item_id, s.name)
     for (const s of sessions) if (s.note) put(s.item_id, s.note)
     return map
-  }, [data.items, data.sections, subtasks, sessions])
+  }, [data.items, data.sections, data.subsections, subtasks, sessions])
 
   const words = search.toLowerCase().split(/\s+/).filter(Boolean)
   const matches = (haystack: string) => words.every((w) => haystack.includes(w))
   const newest = (a: string, b: string) => Date.parse(b) - Date.parse(a)
-  const shownSections = sections.filter((s) => matches(s.name.toLowerCase())).sort((a, b) => newest(a.archived_at!, b.archived_at!))
+  const shownGroups = groups.filter((g) => matches(`${g.place} ${g.name}`.toLowerCase())).sort((a, b) => newest(a.archived_at!, b.archived_at!))
   const shownItems = items.filter((i) => matches(text[i.id])).sort((a, b) => newest(archivedAt(data, a)!, archivedAt(data, b)!))
 
-  if (!sections.length && !items.length) {
+  if (!groups.length && !items.length) {
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-semibold">Archive</h1>
-        <Empty>Nothing here yet. When you finish an item or a section, open it and choose Archive.</Empty>
+        <Empty>Nothing here yet. When you finish an item, subsection, or section, open it and choose Archive.</Empty>
       </div>
     )
   }
@@ -53,16 +62,16 @@ export function Archive() {
       <input type="search" className="field" placeholder="Search names, notes, subtasks, and links" aria-label="Search the archive"
         value={search} onChange={(e) => setSearch(e.target.value)} />
 
-      {shownSections.length > 0 && (
+      {shownGroups.length > 0 && (
         <section>
           <h2 className="heading">Sections</h2>
-          <ul className="panel">{shownSections.map((s) => {
-            const inside = Object.values(data.items).filter((i) => i.section_id === s.id)
+          <ul className="panel">{shownGroups.map((s) => {
+            const inside = s.inside
             const time = inside.reduce((sum, i) => sum + (totals[i.id] ?? 0), 0)
             return (
-              <Row key={s.id} to={`/section/${s.id}`} name={s.name}
-                detail={[`${inside.length} ${inside.length === 1 ? 'item' : 'items'}`, formatDuration(time), `Archived ${formatDayInline(dayOf(Date.parse(s.archived_at!)), today)}`]}>
-                <RestoreButton table="sections" id={s.id} name={s.name} />
+              <Row key={s.id} to={`/${s.table.slice(0, -1)}/${s.id}`} name={s.name}
+                detail={[...(s.place ? [s.place] : []), `${inside.length} ${inside.length === 1 ? 'item' : 'items'}`, formatDuration(time), `Archived ${formatDayInline(dayOf(Date.parse(s.archived_at!)), today)}`]}>
+                {s.restorable && <RestoreButton table={s.table} id={s.id} name={s.name} />}
               </Row>
             )
           })}</ul>
@@ -74,19 +83,19 @@ export function Archive() {
           <h2 className="heading">Items</h2>
           <ul className="panel">{shownItems.map((i) => (
             <Row key={i.id} to={`/item/${i.id}`} name={i.name} detail={[
-              data.sections[i.section_id]?.name,
+              placeName(data, i),
               formatDuration(totals[i.id] ?? 0),
               ...stats.filter((d) => d.item_id === i.id && d.id in statValues).map((d) => `${d.name}: ${formatStat(statValues[d.id], d.unit)}`),
               `Archived ${formatDayInline(dayOf(Date.parse(archivedAt(data, i)!)), today)}`,
             ]}>
-              {/* An item in an archived section comes back with the section. */}
-              {!data.sections[i.section_id]?.archived_at && <RestoreButton table="items" id={i.id} name={i.name} />}
+              {/* An item in something archived comes back with it. */}
+              {!archivedAt(data, { ...i, archived_at: null }) && <RestoreButton table="items" id={i.id} name={i.name} />}
             </Row>
           ))}</ul>
         </section>
       )}
 
-      {!shownSections.length && !shownItems.length && <Empty>Nothing in the archive matches that.</Empty>}
+      {!shownGroups.length && !shownItems.length && <Empty>Nothing in the archive matches that.</Empty>}
     </div>
   )
 }

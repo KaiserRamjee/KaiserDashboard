@@ -4,7 +4,7 @@ import { beforeAll, beforeEach, afterEach, describe, expect, it } from 'vitest'
 
 const ME = '11111111-1111-1111-1111-111111111111'
 const OTHER = '22222222-2222-2222-2222-222222222222'
-const TABLES = ['sections', 'items', 'subtasks', 'sessions', 'stat_definitions', 'stat_entries', 'settings', 'day_overrides']
+const TABLES = ['sections', 'items', 'subtasks', 'sessions', 'stat_definitions', 'stat_entries', 'settings', 'day_overrides', 'subsections']
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 
 let db: PGlite
@@ -21,6 +21,8 @@ async function makeItem(name = 'Strang') {
 }
 
 const HOUR = { started_at: '2026-01-01T10:00:00Z', ended_at: '2026-01-01T11:00:00Z' }
+const makeSubsection = (sectionId: string, name: string) =>
+  one(`insert into subsections (section_id, name) values ($1, $2) returning *`, [sectionId, name])
 const makeStat = (itemId: string, name: string) =>
   one(`insert into stat_definitions (item_id, name) values ($1, $2) returning *`, [itemId, name])
 async function save(id: string | null, values: object, stats: object | null = null) {
@@ -34,6 +36,7 @@ beforeAll(async () => {
   await db.exec(read('../supabase/migrations/001_core.sql'))
   await db.exec(read('../supabase/migrations/002_stats.sql'))
   await db.exec(read('../supabase/migrations/003_day_hours.sql'))
+  await db.exec(read('../supabase/migrations/004_subsections.sql'))
   await db.exec(`insert into auth.users (id) values ('${ME}'), ('${OTHER}')`)
 })
 beforeEach(() => as('authenticated', ME))
@@ -54,6 +57,7 @@ describe('security', () => {
     const session = await one('select * from start_timer($1)', [item.id])
     const stat = await makeStat(item.id, 'Pages')
     await save(session.id, {}, { [stat.id]: 5 })
+    await makeSubsection(item.section_id, 'Linear Algebra')
     await db.query('insert into settings default values')
     await db.query(`insert into day_overrides (day, wake, sleep) values ('2026-01-01', '09:00', '01:00')`)
     await as('authenticated', OTHER)
@@ -212,4 +216,31 @@ it('keeps one usual day, and one override per date', async () => {
   await db.query(day)
   await expect(db.query(day)).rejects.toThrow()
   await expect(db.query(`update settings set sleep = wake`)).rejects.toThrow()
+})
+
+describe('subsections', () => {
+  it('moves an item to a subsection of another section, keeping its time', async () => {
+    const item = await makeItem()
+    const math = await one(`insert into sections (name) values ('Math') returning *`)
+    const algebra = await makeSubsection(math.id, 'Linear Algebra')
+    await one('select * from start_timer($1)', [item.id])
+    await db.query('update items set section_id = $1, subsection_id = $2 where id = $3', [math.id, algebra.id, item.id])
+    expect(await one('select section_id, subsection_id from items')).toEqual({ section_id: math.id, subsection_id: algebra.id })
+    expect((await db.query('select * from sessions')).rows).toHaveLength(1)
+  })
+
+  it("refuses a subsection from a different section", async () => {
+    const item = await makeItem()
+    const math = await one(`insert into sections (name) values ('Math') returning *`)
+    const algebra = await makeSubsection(math.id, 'Linear Algebra')
+    await expect(db.query('update items set subsection_id = $1', [algebra.id])).rejects.toThrow()
+    expect((await one('select subsection_id from items where id = $1', [item.id])).subsection_id).toBeNull()
+  })
+
+  it('reorders', async () => {
+    const math = await one(`insert into sections (name) values ('Math') returning *`)
+    const [a, b] = [await makeSubsection(math.id, 'A'), await makeSubsection(math.id, 'B')]
+    await db.query('select reorder_subsections($1)', [[b.id, a.id]])
+    expect((await db.query<any>('select name from subsections order by sort_order')).rows.map((r) => r.name)).toEqual(['B', 'A'])
+  })
 })

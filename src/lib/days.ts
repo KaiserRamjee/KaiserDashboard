@@ -34,29 +34,33 @@ export function awakeOn(day: string, hoursFor: (day: string) => Hours, now: numb
   return length(awake[0]) + length(awake[1]) - overlap
 }
 
-/** Time per section for each day that has any. */
+/**
+ * Time per group for each day that has any. A group is the subsection an item
+ * is in, or its section when it isn't in one.
+ */
 export type Log = Map<string, Map<string, number>>
 
 export function logByDay(sessions: Session[], items: Record<string, Item>, now: number): Log {
   const log: Log = new Map()
   for (const s of sessions) {
-    const section = items[s.item_id]?.section_id
-    if (!section) continue
+    const item = items[s.item_id]
+    if (!item) continue
+    const group = item.subsection_id ?? item.section_id
     const last = dayOf(s.ended_at ? Date.parse(s.ended_at) : now)
     for (let day = dayOf(Date.parse(s.started_at)); day <= last; day = addDays(day, 1)) {
       const ms = durationOnDay(s, day, now)
       if (!ms) continue
-      const sections = log.get(day) ?? new Map<string, number>()
-      sections.set(section, (sections.get(section) ?? 0) + ms)
-      log.set(day, sections)
+      const groups = log.get(day) ?? new Map<string, number>()
+      groups.set(group, (groups.get(group) ?? 0) + ms)
+      log.set(day, groups)
     }
   }
   return log
 }
 
-export const totalOf = (sections?: Map<string, number>) => {
+export const totalOf = (groups?: Map<string, number>) => {
   let sum = 0
-  for (const ms of sections?.values() ?? []) sum += ms
+  for (const ms of groups?.values() ?? []) sum += ms
   return sum
 }
 
@@ -77,12 +81,12 @@ export function rangeDays(range: Range, date: string, first: string, today: stri
 /** 0 is Sunday. */
 export const weekday = (day: string) => new Date(day + 'T00:00:00Z').getUTCDay()
 
-/** Adds up a range: time per section, and unlogged time. */
+/** Adds up a range: time per group, and unlogged time. */
 export function summarize(log: Log, from: string, to: string, hoursFor: (day: string) => Hours, now: number) {
-  const sections = new Map<string, number>()
+  const groups = new Map<string, number>()
   for (const [day, times] of log) {
     if (day < from || day > to) continue
-    for (const [id, ms] of times) sections.set(id, (sections.get(id) ?? 0) + ms)
+    for (const [id, ms] of times) groups.set(id, (groups.get(id) ?? 0) + ms)
   }
   // Days before the first logged session aren't unlogged time. Tracking hadn't started.
   const first = firstDay(log)
@@ -93,7 +97,7 @@ export function summarize(log: Log, from: string, to: string, hoursFor: (day: st
       unlogged += Math.max(0, awakeOn(day, hoursFor, now) - totalOf(log.get(day)))
     }
   }
-  return { sections, logged: totalOf(sections), unlogged }
+  return { groups, logged: totalOf(groups), unlogged }
 }
 
 export function firstDay(log: Log): string | null {

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { byOrder, placeName } from '../lib/places'
 import { statKey } from '../lib/stats'
 import { useStore } from '../lib/store'
 import { fromInput, toInput } from '../lib/time'
@@ -120,10 +121,13 @@ export function SessionEditor({ session, itemId: newItemId, onClose }: Props) {
         <label className="block text-sm"><span className="mb-1 block text-muted">Item</span>
           <select className="field" value={itemId} onChange={(e) => { setItemId(e.target.value); setSubtaskId('') }}>
             {!known && <option value={itemId}>{data.items[itemId]?.name}</option>}
-            {sections.map((section) => {
-              const options = items.filter((i) => i.section_id === section.id)
+            {sections.flatMap((s) => [
+              { section_id: s.id, subsection_id: null },
+              ...Object.values(data.subsections).filter((x) => x.section_id === s.id).sort(byOrder).map((x) => ({ section_id: s.id, subsection_id: x.id })),
+            ]).map((place) => {
+              const options = items.filter((i) => i.section_id === place.section_id && i.subsection_id === place.subsection_id)
               return options.length > 0 && (
-                <optgroup key={section.id} label={section.name}>
+                <optgroup key={place.subsection_id ?? place.section_id} label={placeName(data, place)}>
                   {options.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
                 </optgroup>
               )

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { archivedAt, useStore } from '../lib/store'
+import { archivedAt } from '../lib/places'
+import { useStore } from '../lib/store'
 import { formatDayInline } from '../lib/time'
 import type { Item } from '../lib/types'
 import { TimerButton } from './ui'

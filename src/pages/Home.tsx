@@ -7,6 +7,7 @@ import { Sessions } from '../components/Sessions'
 import { Empty } from '../components/ui'
 import { logByDay } from '../lib/days'
 import { useNow } from '../lib/hooks'
+import { placeName } from '../lib/places'
 import { useStore } from '../lib/store'
 import { addDays, dayOf, durationOnDay, formatDuration } from '../lib/time'
 
@@ -33,7 +34,6 @@ export function Home() {
 
   const active = new Map(items.map((i) => [i.id, i]))
   const recentIds = [...new Set(sessions.map((s) => s.item_id))].filter((id) => active.has(id)).slice(0, RECENT_COUNT)
-  const sectionName = (id: string) => data.sections[id]?.name
 
   return (
     <div className="space-y-8">
@@ -70,7 +70,7 @@ export function Home() {
         <h2 className="heading">Due soon</h2>
         {due.length ? (
           <ul className="panel">{due.map((i) => (
-            <ItemRow key={i.id} item={i} detail={<><DueDate date={i.due_date!} today={today} /> · {sectionName(i.section_id)}</>} />
+            <ItemRow key={i.id} item={i} detail={<><DueDate date={i.due_date!} today={today} /> · {placeName(data, i)}</>} />
           ))}</ul>
         ) : <Empty>Nothing due in the next two weeks.</Empty>}
       </section>
@@ -79,7 +79,7 @@ export function Home() {
         <h2 className="heading">Recent</h2>
         {recentIds.length ? (
           <ul className="panel">{recentIds.map((id) => (
-            <ItemRow key={id} item={active.get(id)!} detail={sectionName(active.get(id)!.section_id)} />
+            <ItemRow key={id} item={active.get(id)!} detail={placeName(data, active.get(id))} />
           ))}</ul>
         ) : <Empty>Open a section, add an item, and press start. It will show up here.</Empty>}
       </section>

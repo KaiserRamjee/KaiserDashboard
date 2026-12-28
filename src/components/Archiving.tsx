@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useStore } from '../lib/store'
 import { dayOf, formatDayInline } from '../lib/time'
 
-type Table = 'sections' | 'items'
+type Table = 'sections' | 'subsections' | 'items'
 
 /** Archiving is undone with one click, so it doesn't ask first. */
 export function ArchiveButton({ table, id }: { table: Table; id: string }) {
@@ -30,7 +30,7 @@ export function ArchivedNotice({ table, row, today }: NoticeProps) {
   const day = formatDayInline(dayOf(Date.parse(row.archived_at!)), today)
   return (
     <div className="panel flex items-center justify-between gap-4 py-3 pr-3 pl-4 text-sm">
-      <p>{table === 'sections' ? `The ${row.name} section was archived` : 'Archived'} {day}</p>
+      <p>{table === 'items' ? 'Archived' : `The ${row.name} ${table.slice(0, -1)} was archived`} {day}</p>
       <RestoreButton table={table} id={row.id} name={row.name} />
     </div>
   )

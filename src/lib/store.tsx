@@ -1,15 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { USUAL_HOURS, type Hours } from './days'
+import { archivedAt, byOrder } from './places'
 import { statValues } from './stats'
 import { supabase } from './supabase'
-import type { DayOverride, Item, Session, Settings, StatEntry, TableName, Tables } from './types'
+import type { DayOverride, Session, Settings, StatEntry, TableName, Tables } from './types'
 
 // All data is loaded once and kept in memory. Every change, whether made here
 // or on another device, comes back as a row and goes through applyRow.
 
 type Data = { [T in TableName]: Record<string, Tables[T]> }
 const EMPTY: Data = {
-  sections: {}, items: {}, subtasks: {}, sessions: {}, stat_definitions: {}, stat_entries: {}, settings: {}, day_overrides: {},
+  sections: {}, subsections: {}, items: {}, subtasks: {}, sessions: {}, stat_definitions: {}, stat_entries: {}, settings: {}, day_overrides: {},
 }
 const TABLES = Object.keys(EMPTY) as TableName[]
 const PAGE = 1000 // Supabase returns at most this many rows per request.
@@ -41,11 +42,6 @@ function removeRow(data: Data, table: TableName, id: string): Data {
   const rows = { ...data[table] } as Record<string, unknown>
   delete rows[id]
   return { ...data, [table]: rows }
-}
-
-/** When an item was archived, by itself or along with its section. Null if it's active. */
-export function archivedAt(data: Data, item: Item): string | null {
-  return item.archived_at ?? data.sections[item.section_id]?.archived_at ?? null
 }
 
 function useStoreValue() {
@@ -161,7 +157,7 @@ function useStoreValue() {
         if (row) drop(table, id)
         return Boolean(row)
       },
-      async reorder(table: 'sections' | 'items' | 'subtasks', ids: string[]) {
+      async reorder(table: 'sections' | 'subsections' | 'items' | 'subtasks', ids: string[]) {
         const position = new Map(ids.map((id, i) => [id, i + 1]))
         changes.current++
         setData((d) => {
@@ -218,8 +214,6 @@ function useStoreValue() {
   }, [apply, drop, load])
 
   const lists = useMemo(() => {
-    const byOrder = (a: { sort_order: number; created_at: string }, b: { sort_order: number; created_at: string }) =>
-      a.sort_order - b.sort_order || Date.parse(a.created_at) - Date.parse(b.created_at)
     return {
       sections: Object.values(data.sections).filter((s) => !s.archived_at).sort(byOrder),
       /** Everything not in the archive. */

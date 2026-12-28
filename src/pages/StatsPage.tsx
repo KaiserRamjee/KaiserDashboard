@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { Calendar } from '../components/Calendar'
 import { HoursDialog } from '../components/HoursDialog'
@@ -37,8 +37,18 @@ export function StatsPage() {
   const [from, to] = rangeDays(range, date, firstDay(log) ?? today, today)
   const summary = useMemo(() => summarize(log, from, to, hours.on, now), [log, from, to, hours, now])
 
+  // Each section's total, plus a line for each of its subsections with time.
+  const sectionTimes = new Map<string, number>()
+  const parts: Record<string, { id: string; name: string; ms: number }[]> = {}
+  for (const [group, ms] of summary.groups) {
+    const subsection = data.subsections[group]
+    const id = subsection?.section_id ?? group
+    sectionTimes.set(id, (sectionTimes.get(id) ?? 0) + ms)
+    ;(parts[id] ??= []).push({ id: group, name: subsection?.name ?? 'Not in a subsection', ms })
+  }
+
   const slices: Slice[] = [...colors].flatMap(([id, color]) => {
-    const ms = summary.sections.get(id)
+    const ms = sectionTimes.get(id)
     return ms ? [{ id, name: data.sections[id].name, ms, color }] : []
   })
   const biggestFirst = [...slices].sort((a, b) => b.ms - a.ms)
@@ -92,7 +102,8 @@ export function StatsPage() {
               <table className="w-full text-sm">
                 <thead className="sr-only"><tr><th>Section</th><th>Time</th><th>Share</th></tr></thead>
                 <tbody>{biggestFirst.map((s) => (
-                  <tr key={s.id} onPointerEnter={() => setActive(s.id)} onPointerLeave={() => setActive(null)}
+                  <Fragment key={s.id}>
+                  <tr onPointerEnter={() => setActive(s.id)} onPointerLeave={() => setActive(null)}
                     className={`h-10 border-b border-line last:border-0 ${active === s.id ? 'bg-raised' : ''}`}>
                     <td className="max-w-0 w-full pl-1">
                       <span className="flex items-center gap-2.5">
@@ -109,6 +120,15 @@ export function StatsPage() {
                     <td className="px-3 text-right whitespace-nowrap tabular-nums">{formatDuration(s.ms)}</td>
                     <td className="pr-1 text-right text-muted tabular-nums">{formatShare(s.ms, whole)}</td>
                   </tr>
+                  {/* Only worth splitting up when some of it is in a subsection. */}
+                  {parts[s.id]?.some((p) => p.id !== s.id) && parts[s.id].sort((a, b) => b.ms - a.ms).map((p) => (
+                    <tr key={p.id} className="h-8 border-b border-line text-muted last:border-0">
+                      <td className="w-full max-w-0 truncate pl-[1.65rem]">{p.name}</td>
+                      <td className="px-3 text-right whitespace-nowrap tabular-nums">{formatDuration(p.ms)}</td>
+                      <td className="pr-1 text-right tabular-nums">{formatShare(p.ms, whole)}</td>
+                    </tr>
+                  ))}
+                  </Fragment>
                 ))}</tbody>
               </table>
             </div>

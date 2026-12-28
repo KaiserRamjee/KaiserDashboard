@@ -1,74 +1,81 @@
-import { useMemo, useState } from 'react'
-import { useParams } from 'react-router'
-import { ArchiveButton, ArchivedNotice, RestoreButton } from '../components/Archiving'
-import { DueDate, ItemRow } from '../components/ItemRow'
-import { AddForm, Empty, MoveButtons } from '../components/ui'
-import { useNow, useRemembered } from '../lib/hooks'
+import { useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { ArchiveButton, ArchivedNotice } from '../components/Archiving'
+import { ItemList } from '../components/ItemList'
+import { AddForm, MoveButtons } from '../components/ui'
+import { useItemTotals, useNow } from '../lib/hooks'
+import { byOrder, endOf } from '../lib/places'
 import { useStore } from '../lib/store'
-import { dayOf, duration, formatDayInline, formatDuration } from '../lib/time'
+import { dayOf, formatDuration } from '../lib/time'
+import type { Section } from '../lib/types'
 import { NotFound } from './NotFound'
 
 export function SectionPage() {
   const { id = '' } = useParams()
-  const { data, sessions, running, add, reorder } = useStore()
+  const { data, running } = useStore()
   const now = useNow(Boolean(running))
-  const [ordering, setOrdering] = useState(false)
-  const [showArchived, setShowArchived] = useRemembered(`show-archived-${id}`)
-  const totals = useMemo(() => {
-    const map: Record<string, number> = {}
-    for (const s of sessions) map[s.item_id] = (map[s.item_id] ?? 0) + duration(s, now)
-    return map
-  }, [sessions, now])
-
   const section = data.sections[id]
   if (!section) return <NotFound />
-  const list = Object.values(data.items)
-    .filter((i) => i.section_id === id && !i.archived_at)
-    .sort((a, b) => a.sort_order - b.sort_order || Date.parse(a.created_at) - Date.parse(b.created_at))
-  const archived = Object.values(data.items)
-    .filter((i) => i.section_id === id && i.archived_at)
-    .sort((a, b) => Date.parse(b.archived_at!) - Date.parse(a.archived_at!))
-  const ids = list.map((i) => i.id)
-  const today = dayOf(now)
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <header className="flex items-center justify-between gap-4">
         <h1 className="min-w-0 text-2xl font-semibold break-words">{section.name}</h1>
+        {!section.archived_at && <ArchiveButton table="sections" id={id} />}
+      </header>
+      {section.archived_at && <ArchivedNotice table="sections" row={section} today={dayOf(now)} />}
+      <Subsections key={id} section={section} now={now} />
+      <ItemList section={section} now={now} />
+    </div>
+  )
+}
+
+function Subsections({ section, now }: { section: Section; now: number }) {
+  const { data, add, reorder } = useStore()
+  const totals = useItemTotals(now)
+  const [ordering, setOrdering] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const list = Object.values(data.subsections).filter((s) => s.section_id === section.id && !s.archived_at).sort(byOrder)
+  const ids = list.map((s) => s.id)
+  const items = Object.values(data.items)
+  if (section.archived_at && !list.length) return null
+
+  return (
+    <section>
+      <div className="mb-2 flex min-h-10 items-center justify-between gap-2">
+        <h2 className="text-sm font-medium text-muted">Subsections</h2>
         {!section.archived_at && (
-          <span className="flex shrink-0 gap-2">
+          <span className="flex gap-2">
             {list.length > 1 && (
-              <button className="btn btn-quiet" onClick={() => setOrdering(!ordering)}>{ordering ? 'Done' : 'Reorder'}</button>
+              <button className="btn btn-quiet" aria-label={ordering ? 'Done reordering subsections' : 'Reorder subsections'} onClick={() => setOrdering(!ordering)}>
+                {ordering ? 'Done' : 'Reorder'}
+              </button>
             )}
-            <ArchiveButton table="sections" id={id} />
+            <button className="btn btn-quiet" aria-expanded={adding} onClick={() => setAdding(!adding)}>{adding ? 'Close' : 'Add subsection'}</button>
           </span>
         )}
-      </header>
-      {section.archived_at && <ArchivedNotice table="sections" row={section} today={today} />}
-      {list.length ? (
-        <ul className="panel">{list.map((i) => (
-          <ItemRow key={i.id} item={i}
-            detail={<>{formatDuration(totals[i.id] ?? 0)}{i.due_date && <> · <DueDate date={i.due_date} today={today} /></>}</>}
-            extra={ordering && <MoveButtons ids={ids} id={i.id} name={i.name} onMove={(next) => reorder('items', next)} />} />
-        ))}</ul>
-      ) : <Empty>{section.archived_at ? 'No items in this section.' : 'No items yet. Add the first one below.'}</Empty>}
-      {!section.archived_at && <AddForm key={id} label="New item" onAdd={(name) =>
-        add('items', { section_id: id, name, sort_order: Math.max(0, ...list.map((i) => i.sort_order)) + 1 })} />}
-
-      {archived.length > 0 && (
-        <section>
-          <button className="btn btn-quiet" aria-expanded={showArchived} onClick={() => setShowArchived(!showArchived)}>
-            {showArchived ? 'Hide' : 'Show'} archived ({archived.length})
-          </button>
-          {showArchived && (
-            <ul className="panel mt-3">{archived.map((i) => (
-              <ItemRow key={i.id} item={i}
-                detail={`${formatDuration(totals[i.id] ?? 0)} · Archived ${formatDayInline(dayOf(Date.parse(i.archived_at!)), today)}`}
-                extra={!section.archived_at && <RestoreButton table="items" id={i.id} name={i.name} />} />
-            ))}</ul>
-          )}
-        </section>
+      </div>
+      {list.length > 0 && (
+        <ul className="panel">{list.map((s) => {
+          const inside = items.filter((i) => i.subsection_id === s.id)
+          const count = inside.filter((i) => !i.archived_at).length
+          const time = inside.reduce((sum, i) => sum + (totals[i.id] ?? 0), 0)
+          return (
+            <li key={s.id} className="flex items-center gap-2 border-b border-line py-2 pr-3 pl-4 last:border-0">
+              <Link to={`/subsection/${s.id}`} className="min-w-0 flex-1 py-1">
+                <span className="block truncate font-medium">{s.name}</span>
+                <span className="block truncate text-sm text-muted">{count} {count === 1 ? 'item' : 'items'} · {formatDuration(time)}</span>
+              </Link>
+              {ordering && <MoveButtons ids={ids} id={s.id} name={s.name} onMove={(next) => reorder('subsections', next)} />}
+            </li>
+          )
+        })}</ul>
       )}
-    </div>
+      {adding && (
+        <div className="mt-2">
+          <AddForm label="New subsection" onAdd={(name) => add('subsections', { section_id: section.id, name, sort_order: endOf(list) })} />
+        </div>
+      )}
+    </section>
   )
 }

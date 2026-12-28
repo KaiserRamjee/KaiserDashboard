@@ -2,12 +2,14 @@ import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import { ArchiveButton, ArchivedNotice } from '../components/Archiving'
 import { Icon } from '../components/Icon'
+import { PlaceSelect } from '../components/PlaceSelect'
 import { LogTimeButton } from '../components/LogTimeButton'
 import { Sessions } from '../components/Sessions'
 import { Stats } from '../components/Stats'
 import { AddForm, Empty, MoveButtons, TimerButton } from '../components/ui'
 import { useAutosave, useNow } from '../lib/hooks'
 import { cleanUrl } from '../lib/links'
+import { archivedAt } from '../lib/places'
 import { useStore } from '../lib/store'
 import { dayOf, duration, formatDuration } from '../lib/time'
 import type { Item, Subtask } from '../lib/types'
@@ -26,7 +28,8 @@ function ItemDetail({ item }: { item: Item }) {
   const mine = sessions.filter((s) => s.item_id === item.id)
   const total = mine.reduce((sum, s) => sum + duration(s, now), 0)
   const section = data.sections[item.section_id]
-  const archived = Boolean(item.archived_at || section?.archived_at)
+  const subsection = item.subsection_id ? data.subsections[item.subsection_id] : undefined
+  const archived = Boolean(archivedAt(data, item))
   const today = dayOf(now)
   const name = useAutosave(item.name, (v) => update('items', item.id, { name: v.trim() }), true)
   const notes = useAutosave(item.notes, (v) => update('items', item.id, { notes: v }))
@@ -35,7 +38,10 @@ function ItemDetail({ item }: { item: Item }) {
   return (
     <div className="space-y-8">
       <header>
-        <Link to={`/section/${item.section_id}`} className="text-sm text-muted hover:text-text">{section?.name}</Link>
+        <nav aria-label="Where this is" className="text-sm text-muted">
+          <Link to={`/section/${item.section_id}`} className="hover:text-text">{section?.name}</Link>
+          {subsection && <> › <Link to={`/subsection/${subsection.id}`} className="hover:text-text">{subsection.name}</Link></>}
+        </nav>
         <div className="flex items-center gap-3">
           <input aria-label="Item name" maxLength={200} {...name}
             className="-mx-2 min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 text-2xl font-semibold hover:border-line focus:border-line" />
@@ -46,6 +52,7 @@ function ItemDetail({ item }: { item: Item }) {
           {!archived && <ArchiveButton table="items" id={item.id} />}
         </div>
         {section?.archived_at ? <ArchivedNotice table="sections" row={section} today={today} />
+          : subsection?.archived_at ? <ArchivedNotice table="subsections" row={subsection} today={today} />
           : item.archived_at && <ArchivedNotice table="items" row={item} today={today} />}
       </header>
 
@@ -53,9 +60,14 @@ function ItemDetail({ item }: { item: Item }) {
       <Stats itemId={item.id} />
 
       <section className="space-y-4">
-        <label className="block"><span className="heading block">Due date</span>
-          <input type="date" className="field max-w-48" {...due} />
-        </label>
+        <div className="flex flex-wrap gap-4">
+          <label className="block"><span className="heading block">Due date</span>
+            <input type="date" className="field max-w-48" {...due} />
+          </label>
+          <label className="block min-w-48 flex-1"><span className="heading block">Section</span>
+            <PlaceSelect item={item} />
+          </label>
+        </div>
         <label className="block"><span className="heading block">Notes</span>
           <textarea rows={5} className="field field-sizing-content min-h-32" placeholder="Saves as you type" {...notes} />
         </label>
