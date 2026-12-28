@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { ArchiveButton, ArchivedNotice } from '../components/Archiving'
 import { Icon } from '../components/Icon'
 import { PlaceSelect } from '../components/PlaceSelect'
 import { LogTimeButton } from '../components/LogTimeButton'
 import { Sessions } from '../components/Sessions'
 import { Stats } from '../components/Stats'
-import { AddForm, Empty, MoveButtons, TimerButton } from '../components/ui'
+import { AddForm, DeleteButton, Empty, MoveButtons, TimerButton } from '../components/ui'
 import { useAutosave, useNow } from '../lib/hooks'
 import { cleanUrl } from '../lib/links'
 import { archivedAt } from '../lib/places'
@@ -23,7 +23,8 @@ export function ItemPage() {
 }
 
 function ItemDetail({ item }: { item: Item }) {
-  const { data, sessions, running, update } = useStore()
+  const { data, sessions, running, update, remove } = useStore()
+  const navigate = useNavigate()
   const now = useNow(Boolean(running))
   const mine = sessions.filter((s) => s.item_id === item.id)
   const total = mine.reduce((sum, s) => sum + duration(s, now), 0)
@@ -49,7 +50,13 @@ function ItemDetail({ item }: { item: Item }) {
         </div>
         <div className="my-2 flex min-h-10 items-center justify-between gap-4">
           <p className="text-sm text-muted">{formatDuration(total)} total</p>
-          {!archived && <ArchiveButton table="items" id={item.id} />}
+          {/* Only archived items can be deleted, so it can't happen by accident. */}
+          {!archived ? <ArchiveButton table="items" id={item.id} />
+            : <DeleteButton confirm={total ? `Delete it and ${formatDuration(total)} of time?` : undefined} onDelete={async () => {
+              if (await remove('items', item.id)) {
+                navigate(subsection ? `/subsection/${subsection.id}` : `/section/${item.section_id}`, { replace: true })
+              }
+            }} />}
         </div>
         {section?.archived_at ? <ArchivedNotice table="sections" row={section} today={today} />
           : subsection?.archived_at ? <ArchivedNotice table="subsections" row={subsection} today={today} />

@@ -41,7 +41,17 @@ function removeRow(data: Data, table: TableName, id: string): Data {
   if (!data[table][id]) return data
   const rows = { ...data[table] } as Record<string, unknown>
   delete rows[id]
-  return { ...data, [table]: rows }
+  const next = { ...data, [table]: rows }
+  if (table === 'items') {
+    // The database deletes everything on the item too. Match it here.
+    const others = <R extends { item_id: string }>(all: Record<string, R>) =>
+      Object.fromEntries(Object.entries(all).filter(([, r]) => r.item_id !== id))
+    next.subtasks = others(data.subtasks)
+    next.sessions = others(data.sessions)
+    next.stat_definitions = others(data.stat_definitions)
+    next.stat_entries = others(data.stat_entries)
+  }
+  return next
 }
 
 function useStoreValue() {
@@ -152,7 +162,7 @@ function useStoreValue() {
         if (row) apply(table, row)
         return row
       },
-      async remove(table: 'subtasks' | 'sessions' | 'stat_definitions' | 'day_overrides', id: string) {
+      async remove(table: 'items' | 'subtasks' | 'sessions' | 'stat_definitions' | 'day_overrides', id: string) {
         const row = await attempt(() => supabase.from(table).delete().eq('id', id).select())
         if (row) drop(table, id)
         return Boolean(row)

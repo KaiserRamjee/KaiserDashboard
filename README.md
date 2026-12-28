@@ -50,6 +50,8 @@ Going to sleep after midnight counts those hours toward the next day, the same w
 
 **Archive** on an item, subsection, or section moves it out of the way with its notes, stats, and time. The Archive page can search all of it, and **Restore** puts anything back where it was. Archiving a section or subsection archives everything in it.
 
+To delete an item for good, such as one added by mistake, archive it and then click **Delete** on its page. It asks first, then removes the item with its subtasks, notes, stats, and time. This can't be undone. Sections and subsections can only be archived.
+
 Section and subsection pages also have **Show archived** and **Hide archived** for what's archived there. They start hidden, and each device remembers the choice for each page.
 
 ### Export

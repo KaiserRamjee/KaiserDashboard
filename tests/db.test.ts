@@ -133,6 +133,20 @@ describe('data rules', () => {
     expect(await one('select item_id, subtask_id from sessions')).toEqual({ item_id: item.id, subtask_id: null })
   })
 
+  it('deletes everything on an item with it, and nothing else', async () => {
+    const [gone, kept] = [await makeItem('Mistake'), await makeItem('Strang')]
+    for (const item of [gone, kept]) {
+      const sub = await one(`insert into subtasks (item_id, name) values ($1, 'Ch 1') returning *`, [item.id])
+      const stat = await makeStat(item.id, 'Pages')
+      await save(null, { ...HOUR, item_id: item.id, subtask_id: sub.id }, { [stat.id]: 5 })
+    }
+    await one('select * from start_timer($1)', [gone.id])
+    await db.query('delete from items where id = $1', [gone.id])
+    for (const t of ['subtasks', 'sessions', 'stat_definitions', 'stat_entries']) {
+      expect((await db.query(`select item_id from ${t}`)).rows).toEqual([{ item_id: kept.id }])
+    }
+  })
+
   it("rejects another item's subtask", async () => {
     const [a, b] = [await makeItem('A'), await makeItem('B')]
     const sub = await one(`insert into subtasks (item_id, name) values ($1, 'Ch 1') returning *`, [a.id])
