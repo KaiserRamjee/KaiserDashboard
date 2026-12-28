@@ -93,6 +93,12 @@ export const formatTime = (ms: number) => timeFormat.format(ms)
 
 const dayFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' })
 const dayYearFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' })
+/** Like formatDay, but fits after other words: "Due tomorrow". */
+export function formatDayInline(day: string, today: string): string {
+  const text = formatDay(day, today)
+  return ['Today', 'Yesterday', 'Tomorrow'].includes(text) ? text.toLowerCase() : text
+}
+
 export function formatDay(day: string, today: string): string {
   if (day === today) return 'Today'
   if (day === addDays(today, -1)) return 'Yesterday'

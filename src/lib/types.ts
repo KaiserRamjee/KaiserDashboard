@@ -25,5 +25,20 @@ export type Session = Row & {
   note: string
 }
 
-export type Tables = { sections: Section; items: Item; subtasks: Subtask; sessions: Session }
+/** 'sum' adds every entry up. 'latest' shows the newest one. */
+export type StatMode = 'sum' | 'latest'
+
+export type StatDefinition = Row & { item_id: string; name: string; unit: string; mode: StatMode }
+
+/** One value for one stat in one session. */
+export type StatEntry = Row & { item_id: string; stat_id: string; session_id: string; value: number }
+
+export type Tables = {
+  sections: Section
+  items: Item
+  subtasks: Subtask
+  sessions: Session
+  stat_definitions: StatDefinition
+  stat_entries: StatEntry
+}
 export type TableName = keyof Tables

@@ -1,13 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { statValues } from './stats'
 import { supabase } from './supabase'
-import type { Session, TableName, Tables } from './types'
+import type { Item, Session, StatEntry, TableName, Tables } from './types'
 
 // All data is loaded once and kept in memory. Every change, whether made here
 // or on another device, comes back as a row and goes through applyRow.
 
 type Data = { [T in TableName]: Record<string, Tables[T]> }
-const TABLES: TableName[] = ['sections', 'items', 'subtasks', 'sessions']
-const EMPTY: Data = { sections: {}, items: {}, subtasks: {}, sessions: {} }
+const EMPTY: Data = { sections: {}, items: {}, subtasks: {}, sessions: {}, stat_definitions: {}, stat_entries: {} }
+const TABLES = Object.keys(EMPTY) as TableName[]
 const PAGE = 1000 // Supabase returns at most this many rows per request.
 
 async function fetchTable<T extends TableName>(table: T): Promise<Record<string, Tables[T]>> {
@@ -18,6 +19,11 @@ async function fetchTable<T extends TableName>(table: T): Promise<Record<string,
     for (const row of data as Tables[T][]) rows[row.id] = row
     if (data.length < PAGE) return rows
   }
+}
+
+export async function fetchAll(): Promise<Data> {
+  const rows = await Promise.all(TABLES.map((table) => fetchTable(table)))
+  return Object.fromEntries(TABLES.map((table, i) => [table, rows[i]])) as Data
 }
 
 function applyRow<T extends TableName>(data: Data, table: T, row: Tables[T]): Data {
@@ -34,10 +40,19 @@ function removeRow(data: Data, table: TableName, id: string): Data {
   return { ...data, [table]: rows }
 }
 
+/** When an item was archived, by itself or along with its section. Null if it's active. */
+export function archivedAt(data: Data, item: Item): string | null {
+  return item.archived_at ?? data.sections[item.section_id]?.archived_at ?? null
+}
+
 function useStoreValue() {
   const [data, setData] = useState<Data>(EMPTY)
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [message, setMessage] = useState<string | null>(null)
+  // A session that just ended on this device and has stats to fill in.
+  const [finishing, setFinishing] = useState<string | null>(null)
+  const latest = useRef(data)
+  latest.current = data
   const changes = useRef(0) // Counts row changes, to notice one that lands mid-load.
   const loading = useRef(false)
   const loadAgain = useRef(false)
@@ -64,10 +79,7 @@ function useStoreValue() {
       do {
         loadAgain.current = false
         seen = changes.current
-        const [sections, items, subtasks, sessions] = await Promise.all([
-          fetchTable('sections'), fetchTable('items'), fetchTable('subtasks'), fetchTable('sessions'),
-        ])
-        fresh = { sections, items, subtasks, sessions }
+        fresh = await fetchAll()
       } while ((seen !== changes.current || loadAgain.current) && ++tries < 4)
       setData(fresh)
       setStatus('ready')
@@ -109,10 +121,16 @@ function useStoreValue() {
         const { data, error } = await run()
         if (error) throw error
         return data as R
-      } catch {
-        setMessage("That didn't save. Check your connection and try again.")
+      } catch (error) {
+        const duplicate = (error as { code?: string }).code === '23505'
+        setMessage(duplicate ? 'That name is already used here.' : "That didn't save. Check your connection and try again.")
         return null
       }
+    }
+
+    function askForStats(session: Session) {
+      const { stat_definitions } = latest.current
+      if (Object.values(stat_definitions).some((d) => d.item_id === session.item_id)) setFinishing(session.id)
     }
 
     return {
@@ -127,7 +145,7 @@ function useStoreValue() {
         if (row) apply(table, row)
         return row
       },
-      async remove(table: 'subtasks' | 'sessions', id: string) {
+      async remove(table: 'subtasks' | 'sessions' | 'stat_definitions', id: string) {
         const row = await attempt(() => supabase.from(table).delete().eq('id', id).select())
         if (row) drop(table, id)
         return Boolean(row)
@@ -147,6 +165,8 @@ function useStoreValue() {
         if (!ok) load()
       },
       async startTimer(itemId: string, subtaskId: string | null = null) {
+        // Looked up first, because live syncing can report the switch before the reply arrives.
+        const previous = Object.values(latest.current.sessions).find((s) => !s.ended_at)
         const row = await attempt<Session>(() =>
           supabase.rpc('start_timer', { p_item: itemId, p_subtask: subtaskId }).single())
         if (!row) return
@@ -161,12 +181,27 @@ function useStoreValue() {
           }
           return applyRow({ ...d, sessions }, 'sessions', row)
         })
+        if (previous) askForStats(previous)
       },
       async stopTimer(sessionId: string) {
         const rows = await attempt<Session[]>(() => supabase.rpc('stop_timer', { p_session: sessionId }))
         if (!rows) return
-        if (rows[0]) apply('sessions', rows[0])
-        else load() // Already stopped on another device.
+        if (!rows[0]) return void load() // Already stopped on another device.
+        apply('sessions', rows[0])
+        askForStats(rows[0])
+      },
+      /** Adds a session (null id) or changes one. Null stats leaves its stats alone. */
+      async saveSession(id: string | null, values: Partial<Session>, stats: Record<string, number> | null) {
+        const saved = await attempt<{ session: Session; entries: StatEntry[] }>(() =>
+          supabase.rpc('save_session', { p_id: id, p_values: values, p_stats: stats }))
+        if (!saved) return false
+        changes.current++
+        setData((d) => {
+          const others = Object.values(d.stat_entries).filter((e) => e.session_id !== saved.session.id)
+          const stat_entries = Object.fromEntries([...others, ...saved.entries].map((e) => [e.id, e]))
+          return applyRow({ ...d, stat_entries }, 'sessions', saved.session)
+        })
+        return true
       },
     }
   }, [apply, drop, load])
@@ -176,16 +211,19 @@ function useStoreValue() {
       a.sort_order - b.sort_order || Date.parse(a.created_at) - Date.parse(b.created_at)
     return {
       sections: Object.values(data.sections).filter((s) => !s.archived_at).sort(byOrder),
-      items: Object.values(data.items).filter((i) => !i.archived_at && !data.sections[i.section_id]?.archived_at).sort(byOrder),
+      /** Everything not in the archive. */
+      items: Object.values(data.items).filter((i) => !archivedAt(data, i)).sort(byOrder),
       subtasks: Object.values(data.subtasks).sort(byOrder),
       /** Newest first. */
       sessions: Object.values(data.sessions).sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at)),
+      stats: Object.values(data.stat_definitions).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)),
+      statValues: statValues(data.stat_definitions, data.stat_entries, data.sessions),
     }
   }, [data])
 
   const running = lists.sessions.find((s) => !s.ended_at) ?? null
 
-  return { data, ...lists, running, status, message, setMessage, load, ...actions }
+  return { data, ...lists, running, finishing, setFinishing, status, message, setMessage, load, ...actions }
 }
 
 type Store = ReturnType<typeof useStoreValue>

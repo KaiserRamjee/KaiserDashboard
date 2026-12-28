@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useParams } from 'react-router'
+import { ArchiveButton, ArchivedNotice } from '../components/Archiving'
 import { DueDate, ItemRow } from '../components/ItemRow'
 import { AddForm, Empty, MoveButtons } from '../components/ui'
 import { useNow } from '../lib/hooks'
@@ -9,7 +10,7 @@ import { NotFound } from './NotFound'
 
 export function SectionPage() {
   const { id = '' } = useParams()
-  const { data, items, sessions, running, add, reorder } = useStore()
+  const { data, sessions, running, add, reorder } = useStore()
   const now = useNow(Boolean(running))
   const [ordering, setOrdering] = useState(false)
   const totals = useMemo(() => {
@@ -20,7 +21,9 @@ export function SectionPage() {
 
   const section = data.sections[id]
   if (!section) return <NotFound />
-  const list = items.filter((i) => i.section_id === id)
+  const list = Object.values(data.items)
+    .filter((i) => i.section_id === id && !i.archived_at)
+    .sort((a, b) => a.sort_order - b.sort_order || Date.parse(a.created_at) - Date.parse(b.created_at))
   const ids = list.map((i) => i.id)
   const today = dayOf(now)
 
@@ -28,19 +31,25 @@ export function SectionPage() {
     <div className="space-y-5">
       <header className="flex items-center justify-between gap-4">
         <h1 className="min-w-0 text-2xl font-semibold break-words">{section.name}</h1>
-        {list.length > 1 && (
-          <button className="btn btn-quiet" onClick={() => setOrdering(!ordering)}>{ordering ? 'Done' : 'Reorder'}</button>
+        {!section.archived_at && (
+          <span className="flex shrink-0 gap-2">
+            {list.length > 1 && (
+              <button className="btn btn-quiet" onClick={() => setOrdering(!ordering)}>{ordering ? 'Done' : 'Reorder'}</button>
+            )}
+            <ArchiveButton table="sections" id={id} />
+          </span>
         )}
       </header>
+      {section.archived_at && <ArchivedNotice table="sections" row={section} today={today} />}
       {list.length ? (
         <ul className="panel">{list.map((i) => (
           <ItemRow key={i.id} item={i}
             detail={<>{formatDuration(totals[i.id] ?? 0)}{i.due_date && <> · <DueDate date={i.due_date} today={today} /></>}</>}
             extra={ordering && <MoveButtons ids={ids} id={i.id} name={i.name} onMove={(next) => reorder('items', next)} />} />
         ))}</ul>
-      ) : <Empty>No items yet. Add the first one below.</Empty>}
-      <AddForm key={id} label="New item" onAdd={(name) =>
-        add('items', { section_id: id, name, sort_order: Math.max(0, ...list.map((i) => i.sort_order)) + 1 })} />
+      ) : <Empty>{section.archived_at ? 'No items in this section.' : 'No items yet. Add the first one below.'}</Empty>}
+      {!section.archived_at && <AddForm key={id} label="New item" onAdd={(name) =>
+        add('items', { section_id: id, name, sort_order: Math.max(0, ...list.map((i) => i.sort_order)) + 1 })} />}
     </div>
   )
 }

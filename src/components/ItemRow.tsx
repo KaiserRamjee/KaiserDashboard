@@ -1,16 +1,18 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { formatDay } from '../lib/time'
+import { archivedAt, useStore } from '../lib/store'
+import { formatDayInline } from '../lib/time'
 import type { Item } from '../lib/types'
 import { TimerButton } from './ui'
 
 export function DueDate({ date, today }: { date: string; today: string }) {
   const late = date < today
-  return <span className={late ? 'text-danger' : undefined}>{late ? 'Was due' : 'Due'} {formatDay(date, today)}</span>
+  return <span className={late ? 'text-danger' : undefined}>{late ? 'Was due' : 'Due'} {formatDayInline(date, today)}</span>
 }
 
-/** One item: its name, a line of detail, and a start button. */
+/** One item: its name, a line of detail, and a start button unless it's archived. */
 export function ItemRow({ item, detail, extra }: { item: Item; detail: ReactNode; extra?: ReactNode }) {
+  const { data } = useStore()
   return (
     <li className="flex items-center gap-2 border-b border-line py-2 pr-3 pl-4 last:border-0">
       <Link to={`/item/${item.id}`} className="min-w-0 flex-1 py-1">
@@ -18,7 +20,7 @@ export function ItemRow({ item, detail, extra }: { item: Item; detail: ReactNode
         <span className="block truncate text-sm text-muted">{detail}</span>
       </Link>
       {extra}
-      <TimerButton itemId={item.id} name={item.name} />
+      {!archivedAt(data, item) && <TimerButton itemId={item.id} name={item.name} />}
     </li>
   )
 }

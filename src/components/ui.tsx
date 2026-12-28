@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useStore } from '../lib/store'
 import { Icon } from './Icon'
 
@@ -58,4 +58,31 @@ export function MoveButtons({ ids, id, name, onMove }: { ids: string[]; id: stri
 
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="panel px-4 py-6 text-sm text-muted">{children}</p>
+}
+
+export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => { dialog.current?.showModal() }, [])
+  return (
+    <dialog ref={dialog} onClose={onClose} aria-label={title}
+      onMouseDown={(e) => { if (e.target === dialog.current) onClose() }}
+      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-line bg-panel text-text backdrop:bg-black/60">
+      <div className="p-5">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-lg font-semibold">{title}</h2>
+          <button type="button" className="icon-btn -mr-2" onClick={onClose} aria-label="Close"><Icon name="close" /></button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  )
+}
+
+/** Asks for a second click before doing something that can't be undone. */
+export function DeleteButton({ onDelete, confirm = 'Really delete?', disabled }: { onDelete: () => void; confirm?: string; disabled?: boolean }) {
+  const [asking, setAsking] = useState(false)
+  return (
+    <button type="button" className="btn btn-quiet text-danger" disabled={disabled} onBlur={() => setAsking(false)}
+      onClick={() => (asking ? onDelete() : setAsking(true))}>{asking ? confirm : 'Delete'}</button>
+  )
 }

@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import { exportData } from '../lib/export'
 import { useNow } from '../lib/hooks'
 import { useStore } from '../lib/store'
 import { supabase } from '../lib/supabase'
 import { duration, formatClock } from '../lib/time'
+import { FinishDialog } from './FinishDialog'
 import { Icon } from './Icon'
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
@@ -30,8 +32,10 @@ export function Layout() {
         <p className="mt-4 mb-1 px-3 text-xs text-muted">Sections</p>
         {sections.map((s) => <NavLink key={s.id} to={`/section/${s.id}`} className={navClass}>{s.name}</NavLink>)}
         <NavLink to="/sections" className={({ isActive }) => `${navClass({ isActive })} mt-1`}>Edit sections</NavLink>
+        <NavLink to="/archive" className={({ isActive }) => `${navClass({ isActive })} mt-4`}>Archive</NavLink>
+        <ExportButton />
         {/* Signs out this device only. */}
-        <button className="mt-auto rounded-lg px-3 py-2 text-left text-sm text-muted hover:bg-raised hover:text-text"
+        <button className="rounded-lg px-3 py-2 text-left text-sm text-muted hover:bg-raised hover:text-text"
           onClick={() => supabase.auth.signOut({ scope: 'local' })}>Sign out</button>
       </nav>
 
@@ -43,8 +47,22 @@ export function Layout() {
       </main>
 
       <TimerBar />
+      <FinishDialog />
       <Message />
     </div>
+  )
+}
+
+function ExportButton() {
+  const { setMessage } = useStore()
+  const [busy, setBusy] = useState(false)
+  return (
+    <button className="mt-auto rounded-lg px-3 py-2 text-left text-sm text-muted hover:bg-raised hover:text-text" disabled={busy}
+      onClick={async () => {
+        setBusy(true)
+        await exportData().catch(() => setMessage("Couldn't export your data. Check your connection and try again."))
+        setBusy(false)
+      }}>Export data</button>
   )
 }
 

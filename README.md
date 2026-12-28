@@ -19,16 +19,33 @@ Press play on an item or a subtask to start timing it. A bar at the bottom shows
 - Only one stopwatch runs at a time. Starting another stops and saves the current one.
 - It runs until it's stopped, even if the tab is closed or the device is off.
 
-### Editing a session
+### Logging and editing time
 
-Each stretch of logged time is a **session**. Click one, on Home or on its item's page, to change its start, stop, total time, item, subtask, or note, or to delete it. Changing the total keeps the start and moves the stop.
+Each stretch of logged time is a **session**. Besides the stopwatch, **Log time** on Home or an item's page adds one by typing its start and stop. Click any session, on Home or on its item's page, to change its start, stop, total time, item, subtask, stats, or note, or to delete it. Changing the total keeps the start and moves the stop.
 
 All times are Eastern, whatever time zone the device is in. A session that crosses midnight counts toward both days.
+
+### Custom stats
+
+An item can track its own numbers, such as pages read or weight lifted. Each stat has a name, a unit, and a way of counting:
+
+- **Adds up** totals every entry.
+- **Latest value** shows the number from the most recent session.
+
+Stopping the stopwatch on an item with stats asks for the new numbers. The time is already saved by then, so it's fine to skip. They can also be filled in or changed later by editing the session. Moving a session to an item with a stat of the same name brings the number along.
+
+### Archive
+
+**Archive** on an item or a section moves it out of the way with its notes, stats, and time. The Archive page can search all of it, and **Restore** puts anything back where it was. Archiving a section archives everything in it.
+
+### Export
+
+**Export data** in the menu downloads everything, including the archive, as one JSON file.
 
 ### Status
 
 - [x] **Step 1:** sign-in, sections, items, subtasks, stopwatch, session editing
-- [ ] **Step 2:** manual logging, custom stats, archive, data export
+- [x] **Step 2:** manual logging, custom stats, archive, data export
 - [ ] **Step 3:** stats page, wake and sleep times, purple calendar
 
 ## How it works
@@ -52,12 +69,14 @@ There is no server code. The browser talks straight to Supabase, and the databas
 
 | Table | What a row is | Main columns |
 |---|---|---|
-| `sections` | One section | name, order |
-| `items` | One item in a section | name, notes, links, due date, order |
+| `sections` | One section | name, order, archived date |
+| `items` | One item in a section | name, notes, links, due date, order, archived date |
 | `subtasks` | One checklist line in an item | name, done, order |
 | `sessions` | One stretch of time on an item | item, optional subtask, start, stop, note |
+| `stat_definitions` | One custom stat on an item | name, unit, adds up or latest value |
+| `stat_entries` | One number for one stat in one session | stat, session, value |
 
-Deleting a subtask keeps the time logged on it.
+Deleting a subtask keeps the time logged on it. A session and its stats are saved in one step (`save_session` in the database), so one can't be saved without the other.
 
 ### Security
 
@@ -74,11 +93,13 @@ src/
   pages/             one file per screen
   components/        shared pieces: layout, stopwatch bar, session editor, rows
   lib/store.tsx      all data, live syncing, and every save
+  lib/stats.ts       works out each stat's current value
+  lib/export.ts      builds the export file
   lib/time.ts        Eastern time, durations, midnight splitting
   lib/hooks.ts       ticking clock and save-as-you-type
   index.css          colors and shared styles
 supabase/migrations/ the database setup, run in number order
-tests/               database rules and time math
+tests/               database rules, time math, and stats
 vercel.json          hosting settings
 ```
 
@@ -112,11 +133,12 @@ Every push to `main` deploys again.
 | Command | What it does |
 |---|---|
 | `npm run dev` | Runs the app locally |
-| `npm test` | Tests the database rules and time math, using a temporary local database |
+| `npm test` | Tests the database rules, time math, and stats, using a temporary local database |
 | `npm run build` | Checks the types and builds the site |
 
 ## Good to know
 
 - **Forgotten password:** set a new one from the Supabase dashboard.
 - **The site won't load data after a long break:** Supabase can pause a free project after about a week without use. Open the project in Supabase and restore it.
-- **Backups:** the free plan doesn't include automatic backups.
+- **Backups:** the free plan doesn't include automatic backups, so use **Export data** now and then. There is no import button.
+- **Database changes:** when a new file appears in `supabase/migrations/`, run it in the SQL Editor before pushing the code that uses it.

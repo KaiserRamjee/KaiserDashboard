@@ -1,37 +1,51 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
+import { statKey } from '../lib/stats'
 import { useStore } from '../lib/store'
 import { fromInput, toInput } from '../lib/time'
 import type { Session } from '../lib/types'
-import { Icon } from './Icon'
+import { readStats, StatFields, useStatText } from './StatFields'
+import { DeleteButton, Dialog } from './ui'
 
 /** The field's text, plus the exact moment it stands for (null if incomplete). */
 type Moment = { text: string; ms: number | null }
 const exact = (ms: number): Moment => ({ text: toInput(ms), ms })
 const typed = (text: string): Moment => ({ text, ms: fromInput(text) })
+const MINUTE = 60_000
 
 const splitTotal = (start: Moment, stop: Moment) => {
   if (start.ms === null || stop.ms === null) return null
-  const minutes = Math.max(0, Math.floor((stop.ms - start.ms) / 60_000))
+  const minutes = Math.max(0, Math.floor((stop.ms - start.ms) / MINUTE))
   return { h: String(Math.floor(minutes / 60)), m: String(minutes % 60) }
 }
 
-export function SessionEditor({ session, onClose }: { session: Session; onClose: () => void }) {
-  const { sections, items, subtasks, data, update, remove } = useStore()
-  const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => { dialog.current?.showModal() }, [])
+type Props = { onClose: () => void } & ({ session: Session; itemId?: never } | { session?: never; itemId: string })
+
+/** Edits a session, or logs a new one on the given item. */
+export function SessionEditor({ session, itemId: newItemId, onClose }: Props) {
+  const { sections, items, subtasks, stats, data, saveSession, remove } = useStore()
 
   // What the session looked like when opened. Only fields changed from this are saved.
-  const [original] = useState(session)
-  const isRunning = !session.ended_at
-  const [start, setStart] = useState(() => exact(Date.parse(original.started_at)))
-  const [stop, setStop] = useState(() => exact(Date.parse(original.ended_at ?? original.started_at)))
+  const [original] = useState(session ?? null)
+  const isRunning = original !== null && !original.ended_at
+  const [start, setStart] = useState(() => {
+    if (original) return exact(Date.parse(original.started_at))
+    return exact(Math.floor(Date.now() / MINUTE) * MINUTE - 60 * MINUTE)
+  })
+  const [stop, setStop] = useState(() =>
+    original ? exact(Date.parse(original.ended_at ?? original.started_at)) : exact(start.ms! + 60 * MINUTE))
   const [total, setTotal] = useState(() => splitTotal(start, stop)!)
-  const [itemId, setItemId] = useState(original.item_id)
-  const [subtaskId, setSubtaskId] = useState(original.subtask_id ?? '')
-  const [note, setNote] = useState(original.note)
+  const [itemId, setItemId] = useState(original?.item_id ?? newItemId!)
+  const [subtaskId, setSubtaskId] = useState(original?.subtask_id ?? '')
+  const [note, setNote] = useState(original?.note ?? '')
+  const [originalStats] = useState(useStatText(original?.id ?? null))
+  const [statText, setStatText] = useState(originalStats)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [confirming, setConfirming] = useState(false)
+
+  const itemStats = stats.filter((d) => d.item_id === itemId)
+  // Values that would be lost by moving to an item without the same stat.
+  const lost = stats.filter((d) => itemId !== original?.item_id && d.item_id === original?.item_id
+    && statText[statKey(d.name)]?.trim() && !itemStats.some((x) => statKey(x.name) === statKey(d.name)))
 
   function changeStart(text: string) {
     const next = typed(text)
@@ -47,29 +61,32 @@ export function SessionEditor({ session, onClose }: { session: Session; onClose:
   function changeTotal(next: { h: string; m: string }) {
     setTotal(next)
     const minutes = Number(next.h || 0) * 60 + Number(next.m || 0)
-    if (start.ms !== null && minutes >= 0) setStop(exact(start.ms + minutes * 60_000))
+    if (start.ms !== null && minutes >= 0) setStop(exact(start.ms + minutes * MINUTE))
   }
 
   async function submit(e: FormEvent) {
     e.preventDefault()
     const values: Partial<Session> = {}
     if (start.ms === null) return setError('Enter a full start date and time.')
-    if (start.ms !== Date.parse(original.started_at)) values.started_at = new Date(start.ms).toISOString()
+    if (!original || start.ms !== Date.parse(original.started_at)) values.started_at = new Date(start.ms).toISOString()
     if (isRunning) {
       if (values.started_at && start.ms > Date.now()) return setError("The start can't be in the future.")
     } else {
       if (stop.ms === null) return setError('Enter a full stop date and time.')
-      const stopChanged = !original.ended_at || stop.ms !== Date.parse(original.ended_at)
-      if (stop.ms < start.ms) return setError('The stop has to be after the start.')
+      const stopChanged = !original?.ended_at || stop.ms !== Date.parse(original.ended_at)
+      if (stop.ms < start.ms || (!original && stop.ms === start.ms)) return setError('The stop has to be after the start.')
       if (stopChanged && stop.ms > Date.now()) return setError("The stop can't be in the future.")
       if (stopChanged) values.ended_at = new Date(stop.ms).toISOString()
     }
-    if (itemId !== original.item_id) values.item_id = itemId
-    if ((subtaskId || null) !== original.subtask_id) values.subtask_id = subtaskId || null
-    if (note !== original.note) values.note = note
-    if (Object.keys(values).length === 0) return onClose()
+    if (itemId !== original?.item_id) values.item_id = itemId
+    if ((subtaskId || null) !== (original?.subtask_id ?? null)) values.subtask_id = subtaskId || null
+    if (note !== (original?.note ?? '')) values.note = note
+    const statsChanged = values.item_id || itemStats.some((d) =>
+      (statText[statKey(d.name)] ?? '') !== (originalStats[statKey(d.name)] ?? ''))
+    if (Object.keys(values).length === 0 && !statsChanged) return onClose()
+
     setBusy(true)
-    const saved = await update('sessions', session.id, values)
+    const saved = await saveSession(original?.id ?? null, values, statsChanged ? readStats(itemStats, statText) : null)
     setBusy(false)
     if (saved) onClose()
     else setError("That didn't save. Check your connection and try again.")
@@ -79,15 +96,8 @@ export function SessionEditor({ session, onClose }: { session: Session; onClose:
   const known = items.some((i) => i.id === itemId)
 
   return (
-    <dialog ref={dialog} onClose={onClose} aria-label="Edit session"
-      onClick={(e) => { if (e.target === dialog.current) onClose() }}
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-line bg-panel text-text backdrop:bg-black/60">
-      <form onSubmit={submit} className="space-y-4 p-5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold">Edit session</h2>
-          <button type="button" className="icon-btn -mr-2" onClick={onClose} aria-label="Close"><Icon name="close" /></button>
-        </div>
-
+    <Dialog title={original ? 'Edit session' : 'Log time'} onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4">
         <label className="block text-sm"><span className="mb-1 block text-muted">Start (Eastern)</span>
           <input type="datetime-local" className="field" value={start.text} onChange={(e) => changeStart(e.target.value)} />
         </label>
@@ -128,21 +138,26 @@ export function SessionEditor({ session, onClose }: { session: Session; onClose:
             </select>
           </label>
         )}
+        <StatFields definitions={itemStats} text={statText} onChange={setStatText} />
+        {lost.length > 0 && (
+          <p className="text-sm text-danger">
+            {data.items[itemId]?.name} doesn't track {lost.map((d) => d.name).join(' or ')}, so saving removes that from this session.
+          </p>
+        )}
         <label className="block text-sm"><span className="mb-1 block text-muted">Note</span>
           <textarea className="field" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
 
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <div className="flex justify-between gap-2">
-          <button type="button" className="btn btn-quiet text-danger" disabled={busy} onClick={async () => {
-            if (!confirming) return setConfirming(true)
+          {original ? <DeleteButton disabled={busy} onDelete={async () => {
             setBusy(true)
-            if (await remove('sessions', session.id)) onClose()
+            if (await remove('sessions', original.id)) onClose()
             else setBusy(false)
-          }}>{confirming ? 'Really delete?' : 'Delete'}</button>
+          }} /> : <button type="button" className="btn btn-quiet" onClick={onClose}>Cancel</button>}
           <button className="btn btn-primary" disabled={busy}>Save</button>
         </div>
       </form>
-    </dialog>
+    </Dialog>
   )
 }

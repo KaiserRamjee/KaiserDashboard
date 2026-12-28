@@ -4,6 +4,7 @@ import { Route, Routes } from 'react-router'
 import { Layout } from './components/Layout'
 import { StoreProvider } from './lib/store'
 import { configured, supabase } from './lib/supabase'
+import { Archive } from './pages/Archive'
 import { EditSections } from './pages/EditSections'
 import { Home } from './pages/Home'
 import { ItemPage } from './pages/ItemPage'
@@ -37,6 +38,7 @@ export function App() {
           <Route path="sections" element={<EditSections />} />
           <Route path="section/:id" element={<SectionPage />} />
           <Route path="item/:id" element={<ItemPage />} />
+          <Route path="archive" element={<Archive />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

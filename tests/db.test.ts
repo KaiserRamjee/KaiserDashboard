@@ -4,7 +4,7 @@ import { beforeAll, beforeEach, afterEach, describe, expect, it } from 'vitest'
 
 const ME = '11111111-1111-1111-1111-111111111111'
 const OTHER = '22222222-2222-2222-2222-222222222222'
-const TABLES = ['sections', 'items', 'subtasks', 'sessions']
+const TABLES = ['sections', 'items', 'subtasks', 'sessions', 'stat_definitions', 'stat_entries']
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 
 let db: PGlite
@@ -20,10 +20,19 @@ async function makeItem(name = 'Strang') {
   return one(`insert into items (section_id, name) values ($1, $2) returning *`, [section.id, name])
 }
 
+const HOUR = { started_at: '2026-01-01T10:00:00Z', ended_at: '2026-01-01T11:00:00Z' }
+const makeStat = (itemId: string, name: string) =>
+  one(`insert into stat_definitions (item_id, name) values ($1, $2) returning *`, [itemId, name])
+async function save(id: string | null, values: object, stats: object | null = null) {
+  const row = await one('select save_session($1, $2, $3) as r', [id, JSON.stringify(values), stats && JSON.stringify(stats)])
+  return row.r as { session: any; entries: any[] }
+}
+
 beforeAll(async () => {
   db = new PGlite()
   await db.exec(read('./supabase-stub.sql'))
   await db.exec(read('../supabase/migrations/001_core.sql'))
+  await db.exec(read('../supabase/migrations/002_stats.sql'))
   await db.exec(`insert into auth.users (id) values ('${ME}'), ('${OTHER}')`)
 })
 beforeEach(() => as('authenticated', ME))
@@ -42,6 +51,8 @@ describe('security', () => {
     const item = await makeItem()
     await one(`insert into subtasks (item_id, name) values ($1, 'Ch 1') returning *`, [item.id])
     const session = await one('select * from start_timer($1)', [item.id])
+    const stat = await makeStat(item.id, 'Pages')
+    await save(session.id, {}, { [stat.id]: 5 })
     await as('authenticated', OTHER)
     for (const t of TABLES) {
       expect((await db.query(`select * from ${t}`)).rows).toHaveLength(0)
@@ -51,6 +62,8 @@ describe('security', () => {
     expect((await db.query('select * from stop_timer($1)', [session.id])).rows).toHaveLength(0)
     await db.query('select reorder_items($1)', [[item.id]])
     await expect(db.query('select * from start_timer($1)', [item.id])).rejects.toThrow()
+    await expect(save(session.id, { note: 'x' })).rejects.toThrow(/not found/)
+    await expect(save(null, { ...HOUR, item_id: item.id })).rejects.toThrow()
     await expect(db.query(`insert into sections (user_id, name) values ('${ME}', 'x')`)).rejects.toThrow()
     await as('authenticated', ME)
     expect(await one('select name, sort_order from items')).toEqual({ name: 'Strang', sort_order: 0 })
@@ -61,6 +74,7 @@ describe('security', () => {
     await as('anon')
     for (const t of TABLES) await expect(db.query(`select * from ${t}`)).rejects.toThrow(/permission denied/)
     await expect(db.query('select stop_timer(gen_random_uuid())')).rejects.toThrow(/permission denied/)
+    await expect(save(null, {})).rejects.toThrow(/permission denied/)
   })
 })
 
@@ -123,5 +137,64 @@ describe('data rules', () => {
     await db.query('select reorder_items($1)', [[b.id, a.id]])
     const { rows } = await db.query<any>('select name from items order by sort_order')
     expect(rows.map((r) => r.name)).toEqual(['B', 'A'])
+  })
+})
+
+describe('saving a session with stats', () => {
+  it('logs a finished session with its stats', async () => {
+    const item = await makeItem()
+    const pages = await makeStat(item.id, 'Pages')
+    const { session, entries } = await save(null, { ...HOUR, item_id: item.id, note: 'hi' }, { [pages.id]: 12.5 })
+    expect(session).toMatchObject({ item_id: item.id, note: 'hi', subtask_id: null })
+    expect(entries.map((e) => e.value)).toEqual([12.5])
+  })
+
+  it('refuses to log a session without a stop, so it cannot start a stopwatch', async () => {
+    const item = await makeItem()
+    await expect(save(null, { item_id: item.id, started_at: HOUR.started_at })).rejects.toThrow(/stop time/)
+  })
+
+  it('changes only the fields it is given', async () => {
+    const item = await makeItem()
+    const pages = await makeStat(item.id, 'Pages')
+    const first = await save(null, { ...HOUR, item_id: item.id, note: 'keep' }, { [pages.id]: 5 })
+    const next = await save(first.session.id, { ended_at: '2026-01-01T12:00:00Z' })
+    expect(next.session).toMatchObject({ note: 'keep', started_at: first.session.started_at })
+    expect(next.entries).toEqual(first.entries)
+  })
+
+  it('updates and clears stats', async () => {
+    const item = await makeItem()
+    const [a, b] = [await makeStat(item.id, 'Pages'), await makeStat(item.id, 'Problems')]
+    const { session } = await save(null, { ...HOUR, item_id: item.id }, { [a.id]: 5, [b.id]: 2 })
+    const { entries } = await save(session.id, {}, { [a.id]: 7 })
+    expect(entries.map((e) => [e.stat_id, e.value])).toEqual([[a.id, 7]])
+  })
+
+  it('moves a session to another item with that item\'s stats', async () => {
+    const [a, b] = [await makeItem('A'), await makeItem('B')]
+    const [pa, pb] = [await makeStat(a.id, 'Pages'), await makeStat(b.id, 'Pages')]
+    const { session } = await save(null, { ...HOUR, item_id: a.id }, { [pa.id]: 5 })
+    const moved = await save(session.id, { item_id: b.id }, { [pb.id]: 5 })
+    expect(moved.entries.map((e) => [e.item_id, e.stat_id])).toEqual([[b.id, pb.id]])
+  })
+
+  it('saves nothing if any part is invalid', async () => {
+    const [a, b] = [await makeItem('A'), await makeItem('B')]
+    const wrong = await makeStat(b.id, 'Pages')
+    const { session } = await save(null, { ...HOUR, item_id: a.id, note: 'before' })
+    await expect(save(session.id, { note: 'after' }, { [wrong.id]: 5 })).rejects.toThrow()
+    expect((await one('select note from sessions')).note).toBe('before')
+  })
+
+  it('removes entries with their session or stat, and refuses duplicate stat names', async () => {
+    const item = await makeItem()
+    const [a, b] = [await makeStat(item.id, 'Pages'), await makeStat(item.id, 'Problems')]
+    const { session } = await save(null, { ...HOUR, item_id: item.id }, { [a.id]: 5, [b.id]: 2 })
+    await expect(makeStat(item.id, ' pages')).rejects.toThrow()
+    await db.query('delete from stat_definitions where id = $1', [a.id])
+    expect((await db.query('select * from stat_entries')).rows).toHaveLength(1)
+    await db.query('delete from sessions where id = $1', [session.id])
+    expect((await db.query('select * from stat_entries')).rows).toHaveLength(0)
   })
 })

@@ -1,4 +1,5 @@
 import { ItemRow, DueDate } from '../components/ItemRow'
+import { LogTimeButton } from '../components/LogTimeButton'
 import { Sessions } from '../components/Sessions'
 import { Empty } from '../components/ui'
 import { useNow } from '../lib/hooks'
@@ -27,9 +28,12 @@ export function Home() {
 
   return (
     <div className="space-y-8">
-      <header>
-        <h1 className="text-sm font-medium text-muted">Logged today</h1>
-        <p className="text-4xl font-semibold tabular-nums">{formatDuration(total)}</p>
+      <header className="flex items-end justify-between gap-4">
+        <div>
+          <h1 className="text-sm font-medium text-muted">Logged today</h1>
+          <p className="text-4xl font-semibold tabular-nums">{formatDuration(total)}</p>
+        </div>
+        {items.length > 0 && <LogTimeButton itemId={recentIds[0] ?? items[0].id} />}
       </header>
 
       <section>

@@ -1,12 +1,15 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
+import { ArchiveButton, ArchivedNotice } from '../components/Archiving'
 import { Icon } from '../components/Icon'
+import { LogTimeButton } from '../components/LogTimeButton'
 import { Sessions } from '../components/Sessions'
+import { Stats } from '../components/Stats'
 import { AddForm, Empty, MoveButtons, TimerButton } from '../components/ui'
 import { useAutosave, useNow } from '../lib/hooks'
 import { cleanUrl } from '../lib/links'
 import { useStore } from '../lib/store'
-import { duration, formatDuration } from '../lib/time'
+import { dayOf, duration, formatDuration } from '../lib/time'
 import type { Item, Subtask } from '../lib/types'
 import { NotFound } from './NotFound'
 
@@ -23,6 +26,8 @@ function ItemDetail({ item }: { item: Item }) {
   const mine = sessions.filter((s) => s.item_id === item.id)
   const total = mine.reduce((sum, s) => sum + duration(s, now), 0)
   const section = data.sections[item.section_id]
+  const archived = Boolean(item.archived_at || section?.archived_at)
+  const today = dayOf(now)
   const name = useAutosave(item.name, (v) => update('items', item.id, { name: v.trim() }), true)
   const notes = useAutosave(item.notes, (v) => update('items', item.id, { notes: v }))
   const due = useAutosave(item.due_date ?? '', (v) => update('items', item.id, { due_date: v || null }))
@@ -34,12 +39,18 @@ function ItemDetail({ item }: { item: Item }) {
         <div className="flex items-center gap-3">
           <input aria-label="Item name" maxLength={200} {...name}
             className="-mx-2 min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 text-2xl font-semibold hover:border-line focus:border-line" />
-          <TimerButton itemId={item.id} name={item.name} />
+          {!archived && <TimerButton itemId={item.id} name={item.name} />}
         </div>
-        <p className="text-sm text-muted">{formatDuration(total)} total</p>
+        <div className="my-2 flex min-h-10 items-center justify-between gap-4">
+          <p className="text-sm text-muted">{formatDuration(total)} total</p>
+          {!archived && <ArchiveButton table="items" id={item.id} />}
+        </div>
+        {section?.archived_at ? <ArchivedNotice table="sections" row={section} today={today} />
+          : item.archived_at && <ArchivedNotice table="items" row={item} today={today} />}
       </header>
 
-      <Subtasks item={item} />
+      <Subtasks item={item} archived={archived} />
+      <Stats itemId={item.id} />
 
       <section className="space-y-4">
         <label className="block"><span className="heading block">Due date</span>
@@ -52,14 +63,17 @@ function ItemDetail({ item }: { item: Item }) {
       </section>
 
       <section>
-        <h2 className="heading">Sessions</h2>
-        {mine.length ? <Sessions sessions={mine} now={now} /> : <Empty>No time logged yet. Press start to begin.</Empty>}
+        <div className="mb-2 flex min-h-10 items-center justify-between">
+          <h2 className="text-sm font-medium text-muted">Sessions</h2>
+          {!archived && <LogTimeButton itemId={item.id} />}
+        </div>
+        {mine.length ? <Sessions sessions={mine} now={now} /> : <Empty>No time logged yet.</Empty>}
       </section>
     </div>
   )
 }
 
-function Subtasks({ item }: { item: Item }) {
+function Subtasks({ item, archived }: { item: Item; archived: boolean }) {
   const { subtasks, add, reorder } = useStore()
   const [editing, setEditing] = useState(false)
   const list = subtasks.filter((s) => s.item_id === item.id)
@@ -72,7 +86,7 @@ function Subtasks({ item }: { item: Item }) {
       </div>
       {list.length > 0 && <ul className="panel my-2">{list.map((s) => (
         <li key={s.id} className="flex items-center gap-2 border-b border-line py-1.5 pr-3 pl-4 last:border-0">
-          {editing ? <SubtaskEdit subtask={s} ids={ids} onMove={(next) => reorder('subtasks', next)} /> : <SubtaskView subtask={s} />}
+          {editing ? <SubtaskEdit subtask={s} ids={ids} onMove={(next) => reorder('subtasks', next)} /> : <SubtaskView subtask={s} archived={archived} />}
         </li>
       ))}</ul>}
       <AddForm label="New subtask" onAdd={(name) =>
@@ -81,7 +95,7 @@ function Subtasks({ item }: { item: Item }) {
   )
 }
 
-function SubtaskView({ subtask }: { subtask: Subtask }) {
+function SubtaskView({ subtask, archived }: { subtask: Subtask; archived: boolean }) {
   const { update } = useStore()
   return (
     <>
@@ -90,7 +104,7 @@ function SubtaskView({ subtask }: { subtask: Subtask }) {
           onChange={(e) => update('subtasks', subtask.id, { done: e.target.checked })} />
         <span className={`min-w-0 break-words ${subtask.done ? 'text-muted line-through' : ''}`}>{subtask.name}</span>
       </label>
-      <TimerButton itemId={subtask.item_id} subtaskId={subtask.id} name={subtask.name} />
+      {!archived && <TimerButton itemId={subtask.item_id} subtaskId={subtask.id} name={subtask.name} />}
     </>
   )
 }

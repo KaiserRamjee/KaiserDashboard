@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
+import { formatStat } from '../lib/stats'
 import { dayOf, duration, durationOnDay, formatDay, formatDuration, formatTime } from '../lib/time'
 import type { Session } from '../lib/types'
 import { SessionEditor } from './SessionEditor'
@@ -15,9 +16,20 @@ type Props = {
 
 /** A list of sessions. Clicking one opens it for editing. */
 export function Sessions({ sessions, now, showItem, onDay }: Props) {
-  const { data } = useStore()
+  const { data, stats } = useStore()
   const [editing, setEditing] = useState<string | null>(null)
   const today = dayOf(now)
+  const entries = useMemo(() => {
+    const map: Record<string, string[]> = {}
+    const values = new Map(Object.values(data.stat_entries).map((e) => [e.stat_id + e.session_id, e]))
+    for (const s of sessions) {
+      map[s.id] = stats.flatMap((d) => {
+        const entry = d.item_id === s.item_id && values.get(d.id + s.id)
+        return entry ? [`${d.name}: ${formatStat(entry.value, d.unit)}`] : []
+      })
+    }
+    return map
+  }, [sessions, stats, data.stat_entries])
   const open = editing ? data.sessions[editing] : null
 
   return (
@@ -34,7 +46,7 @@ export function Sessions({ sessions, now, showItem, onDay }: Props) {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">{showItem ? data.items[s.item_id]?.name : `${day}, ${range}`}</span>
                   <span className="block truncate text-sm text-muted">
-                    {[showItem && (day === 'Today' ? range : `${day}, ${range}`), subtask, s.note].filter(Boolean).join(' · ')}
+                    {[showItem && (day === 'Today' ? range : `${day}, ${range}`), subtask, ...entries[s.id], s.note].filter(Boolean).join(' · ')}
                   </span>
                 </span>
                 <span className="text-sm tabular-nums">{formatDuration(onDay ? durationOnDay(s, onDay, now) : duration(s, now))}</span>
