@@ -10,6 +10,8 @@ const PATHS = {
   menu: 'M4 7h16M4 12h16M4 17h16',
   left: 'M15 5l-7 7 7 7',
   right: 'M9 5l7 7-7 7',
+  expand: 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7',
+  shrink: 'M19 10h-5V5M14 10l6-6M5 14h5v5M10 14l-6 6',
 }
 
 export function Icon({ name, size = 18 }: { name: keyof typeof PATHS; size?: number }) {

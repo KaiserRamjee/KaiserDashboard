@@ -200,12 +200,16 @@ function useStoreValue() {
         })
         if (previous) askForStats(previous)
       },
+      /** Returns false if it couldn't be stopped. */
       async stopTimer(sessionId: string) {
         const rows = await attempt<Session[]>(() => supabase.rpc('stop_timer', { p_session: sessionId }))
-        if (!rows) return
-        if (!rows[0]) return void load() // Already stopped on another device.
-        apply('sessions', rows[0])
-        askForStats(rows[0])
+        if (!rows) return false
+        if (!rows[0]) load() // Already stopped on another device.
+        else {
+          apply('sessions', rows[0])
+          askForStats(rows[0])
+        }
+        return true
       },
       /** Adds a session (null id) or changes one. Null stats leaves its stats alone. */
       async saveSession(id: string | null, values: Partial<Session>, stats: Record<string, number> | null) {

@@ -23,6 +23,7 @@ Press play on an item or a subtask to start timing it. A bar at the bottom shows
 
 - Only one stopwatch runs at a time. Starting another stops and saves the current one.
 - It runs until it's stopped, even if the tab is closed or the device is off.
+- Clicking the time in the bar fills the window with it, along with what's being timed and today's total for that item. The screen stays on while it's showing, where the browser allows it. The button in the corner also hides the browser's own bars, on devices that support it. **Escape** or the X goes back to the page, and the stopwatch keeps running.
 
 ### Logging and editing time
 
@@ -135,7 +136,7 @@ src/
   lib/colors.ts      section and calendar colors
   lib/export.ts      builds the export file
   lib/time.ts        Eastern time, durations, midnight splitting
-  lib/hooks.ts       ticking clock and save-as-you-type
+  lib/hooks.ts       ticking clock, save-as-you-type, full screen, keeping the screen on
   index.css          colors and shared styles
 api/calendar.js      the only server code: sends calendar events to the app
 server/ics.js        reads Google's calendar file

@@ -92,3 +92,45 @@ export function useRemembered(key: string): [boolean, (on: boolean) => void] {
     try { on ? localStorage.setItem(key, 'on') : localStorage.removeItem(key) } catch { /* Still works until the page closes. */ }
   }]
 }
+
+/** Keeps the screen from dimming or locking while this is showing, where the browser can. */
+export function useScreenOn() {
+  useEffect(() => {
+    let lock: WakeLockSentinel | undefined
+    let done = false
+    async function hold() {
+      if (document.visibilityState !== 'visible' || (lock && !lock.released)) return
+      try {
+        const next = await navigator.wakeLock?.request('screen')
+        if (done) next?.release()
+        else lock = next
+      } catch { /* Low battery can refuse it. The screen just dims as usual. */ }
+    }
+    hold()
+    // The browser lets go whenever the tab is hidden.
+    document.addEventListener('visibilitychange', hold)
+    return () => {
+      done = true
+      document.removeEventListener('visibilitychange', hold)
+      lock?.release()
+    }
+  }, [])
+}
+
+/** Hides the browser's own bars. Leaves full screen when the component goes away. */
+export function useFullscreen() {
+  const [on, setOn] = useState(() => Boolean(document.fullscreenElement))
+  useEffect(() => {
+    const onChange = () => setOn(Boolean(document.fullscreenElement))
+    document.addEventListener('fullscreenchange', onChange)
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange)
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+    }
+  }, [])
+  return {
+    available: Boolean(document.fullscreenEnabled),
+    on,
+    toggle: () => { (on ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}) },
+  }
+}
