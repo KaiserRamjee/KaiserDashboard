@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { addDays, dayOf, formatShortDay, formatTime, toInput } from './time'
+import type { Item, Session } from './types'
 
 /** One Google Calendar event. All-day ones have days for times, and end the day after their last. */
 export type CalendarEvent = { id: string; title: string; location: string; allDay: boolean; start: string; end: string }
+/** A logged session, drawn on the calendar like an event. */
+export type LoggedEvent = CalendarEvent & { sectionId: string }
 
 type Answer = { connected: boolean; events: CalendarEvent[] }
 type State = { status: 'loading' | 'ready' | 'off' | 'failed'; events: CalendarEvent[] }
@@ -65,22 +68,35 @@ export function eventsOn(events: CalendarEvent[], day: string) {
   return { allDay: here.filter(isLong), timed: here.filter((e) => !isLong(e)) }
 }
 
-export type Block = { event: CalendarEvent; top: number; length: number; column: number; columns: number }
+/** Logged sessions that touch a stretch of time. A running one ends now. */
+export function loggedEvents(sessions: Session[], items: Record<string, Item>, from: number, to: number, now: number): LoggedEvent[] {
+  return sessions.flatMap((s) => {
+    const item = items[s.item_id]
+    const start = Date.parse(s.started_at)
+    const end = Math.max(start, s.ended_at ? Date.parse(s.ended_at) : now)
+    if (!item || start >= to || end < from) return []
+    return [{ id: s.id, title: item.name, location: '', allDay: false, start: s.started_at, end: new Date(end).toISOString(), sectionId: item.section_id }]
+  })
+}
+
+export type Block<E extends CalendarEvent = CalendarEvent> = { event: E; top: number; length: number; column: number; columns: number }
 
 /** Places a day's timed events, in minutes from midnight. Ones that overlap share the width. */
-export function layOut(events: CalendarEvent[], day: string, shortest = 30): Block[] {
+export function layOut<E extends CalendarEvent>(events: E[], day: string): Block<E>[] {
   const minutes = (at: number) => {
     const [d, time] = toInput(at).split('T')
     return d < day ? 0 : d > day ? DAY : Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
   }
   const blocks = events.map((event) => {
     const { start, end } = ms(event)
+    // Tall enough to read. Logged time can be shorter, since there may be a lot of it.
+    const shortest = 'sectionId' in event ? 20 : 30
     const top = Math.min(minutes(start), DAY - shortest)
     return { event, top, length: Math.max(shortest, minutes(end) - top), column: 0, columns: 1 }
   }).sort((a, b) => a.top - b.top || b.length - a.length)
 
   // A group is a run of events that touch, one after another.
-  let group: Block[] = []
+  let group: Block<E>[] = []
   let groupEnd = 0
   const finish = () => { const columns = Math.max(0, ...group.map((b) => b.column)) + 1; for (const b of group) b.columns = columns }
   for (const b of blocks) {

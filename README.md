@@ -41,7 +41,7 @@ Stopping the stopwatch on an item with stats asks for the new numbers. The time 
 
 ### Calendar
 
-**The calendar** on Home shows Google Calendar events next to the due dates from here, a week at a time, or three days at a time on a phone. Click an event for its details, or a due date to open that item. The **Google Calendar** and **Dashboard due dates** buttons above it show or hide each kind, and each device remembers the choice.
+**The calendar** on Home shows Google Calendar events next to the due dates and logged time from here, a week at a time, or three days at a time on a phone. Logged time is in its section's color. Click an event for its details, a due date to open that item, or logged time to edit that session. The **Google Calendar**, **Dashboard due dates**, and **Logged time** buttons above it show or hide each kind, and each device remembers the choice.
 
 It only shows events. Adding and changing them happens in Google Calendar, and changes can take a while to show up because Google decides how often it updates the link this reads. Google Tasks aren't included.
 
