@@ -5,6 +5,7 @@ import { ItemRow, DueDate } from '../components/ItemRow'
 import { LogTimeButton } from '../components/LogTimeButton'
 import { Sessions } from '../components/Sessions'
 import { Empty } from '../components/ui'
+import { Upcoming } from '../components/Upcoming'
 import { Week } from '../components/Week'
 import { logByDay } from '../lib/days'
 import { useNow } from '../lib/hooks'
@@ -51,6 +52,8 @@ export function Home() {
         </div>
         {items.length > 0 && <LogTimeButton itemId={recentIds[0] ?? items[0].id} />}
       </header>
+
+      <Upcoming />
 
       {sections.length > 0 && (
         <nav aria-labelledby="home-sections">

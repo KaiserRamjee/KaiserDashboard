@@ -2,7 +2,7 @@ import { memo, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { rangeDays } from '../lib/days'
 import { eventsOn, formatWhen, layOut, useEvents, type CalendarEvent } from '../lib/events'
-import { useNow, useWide } from '../lib/hooks'
+import { useNow, useRemembered, useWide } from '../lib/hooks'
 import { useStore } from '../lib/store'
 import { addDays, dayOf, formatShortDay, toInput } from '../lib/time'
 import { EventDetails } from './EventDetails'
@@ -33,7 +33,10 @@ export const Week = memo(function Week() {
   const count = wide ? 7 : 3
   const from = wide ? rangeDays('week', date, date, date)[0] : date
   const days = Array.from({ length: count }, (_, i) => addDays(from, i))
-  const { status, events } = useEvents(from, days[count - 1])
+  const { status, events: all } = useEvents(from, days[count - 1])
+  const [hideGoogle, setHideGoogle] = useRemembered('hide-google')
+  const [hideDue, setHideDue] = useRemembered('hide-due')
+  const events = hideGoogle ? [] : all
 
   const [hour, minute] = toInput(now).split('T')[1].split(':').map(Number)
   // Open an hour before now, but never before the usual wake-up time.
@@ -46,8 +49,12 @@ export const Week = memo(function Week() {
 
   return (
     <section className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-x-3">
-        <h2 className="text-sm font-medium text-muted">Calendar</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="mr-1 text-sm font-medium text-muted">Calendar</h2>
+          {status !== 'off' && <Show name="Google Calendar" swatch="border-accent bg-accent" on={!hideGoogle} onChange={(on) => setHideGoogle(!on)} />}
+          <Show name="Dashboard due dates" swatch="border-accent-hover" on={!hideDue} onChange={(on) => setHideDue(!on)} />
+        </div>
         <div className="flex items-center gap-1">
           <button className="btn btn-quiet mr-1" onClick={() => go(today)}>Today</button>
           <button className="icon-btn" aria-label={wide ? 'Previous week' : 'Previous days'} onClick={() => go(addDays(from, -count))}><Icon name="left" /></button>
@@ -63,7 +70,7 @@ export const Week = memo(function Week() {
         <div className="sticky top-0 z-10 grid border-b border-line bg-panel" style={columns}>
           <span />
           {days.map((day) => {
-            const due = items.filter((i) => i.due_date === day)
+            const due = hideDue ? [] : items.filter((i) => i.due_date === day)
             return (
               <div key={day} data-head={day} className="min-w-0 space-y-1 border-l border-line p-1 pb-1.5">
                 <p className="py-1 text-center text-xs text-muted">
@@ -108,3 +115,13 @@ export const Week = memo(function Week() {
     </section>
   )
 })
+
+/** Shows or hides one kind of thing on the calendar. The swatch matches how it looks there. */
+function Show({ name, swatch, on, onChange }: { name: string; swatch: string; on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <button aria-pressed={on} title={on ? `Hide ${name}` : `Show ${name}`} onClick={() => onChange(!on)}
+      className={`inline-flex min-h-8 items-center gap-2 rounded-full border border-line px-3 text-xs hover:bg-raised ${on ? 'text-text' : 'text-muted line-through opacity-70'}`}>
+      <span className={`size-2.5 rounded-[3px] border ${on ? swatch : 'border-muted'}`} />{name}
+    </button>
+  )
+}
