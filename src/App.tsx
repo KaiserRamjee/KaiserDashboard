@@ -5,7 +5,6 @@ import { Layout } from './components/Layout'
 import { StoreProvider } from './lib/store'
 import { configured, supabase } from './lib/supabase'
 import { Archive } from './pages/Archive'
-import { CalendarPage } from './pages/CalendarPage'
 import { EditSections } from './pages/EditSections'
 import { Home } from './pages/Home'
 import { ItemPage } from './pages/ItemPage'
@@ -42,7 +41,6 @@ export function App() {
           <Route path="section/:id" element={<SectionPage />} />
           <Route path="subsection/:id" element={<SubsectionPage />} />
           <Route path="item/:id" element={<ItemPage />} />
-          <Route path="calendar" element={<CalendarPage />} />
           <Route path="stats" element={<StatsPage />} />
           <Route path="archive" element={<Archive />} />
           <Route path="*" element={<NotFound />} />

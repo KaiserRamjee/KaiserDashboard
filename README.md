@@ -13,7 +13,7 @@ Everything is organized in levels, for example **Math > Linear Algebra > Strang 
 
 To change the order of any of these, drag the dots beside one up or down. Sections always show the dots under **Edit sections**. Items and subsections show them after clicking **Reorder**, and subtasks after clicking **Edit**.
 
-**Home** shows the time logged today, a link to every section with its number of items and time logged today, what's overdue or due in the next two weeks, a start button for the items used most recently, and the purple calendar. Once Google Calendar is connected, it also lists today's and tomorrow's events. Clicking a day on it opens that day in Stats.
+**Home** shows the time logged today, a link to every section with its time logged today and how much is left in it (its items plus their unchecked subtasks), the calendar, what's overdue or due in the next two weeks, a start button for the items used most recently, and the purple calendar. Clicking a day on it opens that day in Stats.
 
 ### The stopwatch
 
@@ -39,7 +39,7 @@ Stopping the stopwatch on an item with stats asks for the new numbers. The time 
 
 ### Calendar
 
-**Calendar** in the menu shows Google Calendar events next to the due dates from here, a week at a time, or three days at a time on a phone. Click an event for its details, or a due date to open that item.
+**The calendar** on Home shows Google Calendar events next to the due dates from here, a week at a time, or three days at a time on a phone. Click an event for its details, or a due date to open that item.
 
 It only shows events. Adding and changing them happens in Google Calendar, and changes can take a while to show up because Google decides how often it updates the link this reads. Google Tasks aren't included.
 

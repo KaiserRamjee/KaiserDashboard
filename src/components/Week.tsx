@@ -1,20 +1,24 @@
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { EventDetails } from '../components/EventDetails'
-import { Icon } from '../components/Icon'
 import { rangeDays } from '../lib/days'
 import { eventsOn, formatWhen, layOut, useEvents, type CalendarEvent } from '../lib/events'
 import { useNow, useWide } from '../lib/hooks'
 import { useStore } from '../lib/store'
 import { addDays, dayOf, formatShortDay, toInput } from '../lib/time'
+import { EventDetails } from './EventDetails'
+import { Icon } from './Icon'
 
 const HOUR = 48 // Height of an hour, in pixels.
 const HOURS = Array.from({ length: 24 }, (_, h) => h)
 const hourName = (h: number) => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`
 const weekday = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short' })
 
-/** Google Calendar events with due dates from here: a week at a time, or three days on a phone. */
-export function CalendarPage() {
+/**
+ * Google Calendar events with due dates from here: a week at a time, or three
+ * days on a phone. Memoized so it isn't redrawn every second with Home while
+ * the stopwatch runs.
+ */
+export const Week = memo(function Week() {
   const { items, hours } = useStore()
   const now = useNow(false)
   const today = dayOf(now)
@@ -31,22 +35,23 @@ export function CalendarPage() {
   const days = Array.from({ length: count }, (_, i) => addDays(from, i))
   const { status, events } = useEvents(from, days[count - 1])
 
-  // Start at the usual wake-up time instead of midnight.
+  const [hour, minute] = toInput(now).split('T')[1].split(':').map(Number)
+  // Open an hour before now, but never before the usual wake-up time.
   const grid = useRef<HTMLDivElement>(null)
-  const wake = Number(hours.usual.wake.slice(0, 2))
-  useEffect(() => { grid.current?.scrollTo(0, wake * HOUR - 12) }, [wake])
+  const opensAt = useRef(0)
+  opensAt.current = Math.max(Number(hours.usual.wake.slice(0, 2)), hour - 1)
+  useEffect(() => { grid.current?.scrollTo(0, opensAt.current * HOUR - 12) }, [])
 
   const columns = { gridTemplateColumns: `3.25rem repeat(${count}, minmax(0, 1fr))` }
-  const nowTop = (Number(toInput(now).slice(11, 13)) + Number(toInput(now).slice(14, 16)) / 60) * HOUR
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Calendar</h1>
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <h2 className="text-sm font-medium text-muted">Calendar</h2>
         <div className="flex items-center gap-1">
           <button className="btn btn-quiet mr-1" onClick={() => go(today)}>Today</button>
           <button className="icon-btn" aria-label={wide ? 'Previous week' : 'Previous days'} onClick={() => go(addDays(from, -count))}><Icon name="left" /></button>
-          <h2 className="min-w-32 text-center font-medium">{formatShortDay(from)} to {formatShortDay(days[count - 1])}</h2>
+          <h3 className="min-w-32 text-center text-sm font-medium">{formatShortDay(from)} to {formatShortDay(days[count - 1])}</h3>
           <button className="icon-btn" aria-label={wide ? 'Next week' : 'Next days'} onClick={() => go(addDays(from, count))}><Icon name="right" /></button>
         </div>
       </div>
@@ -54,7 +59,7 @@ export function CalendarPage() {
       {status === 'off' && <p className="panel px-4 py-3 text-sm text-muted">Google Calendar isn't connected yet, so only due dates show here. The README explains how to connect it.</p>}
       {status === 'failed' && <p role="alert" className="panel px-4 py-3 text-sm text-danger">Your Google Calendar didn't load. It will try again in a few minutes.</p>}
 
-      <div ref={grid} className="panel h-[max(24rem,calc(100dvh-19rem))] md:h-[max(24rem,calc(100dvh-14rem))] overflow-y-auto" aria-busy={status === 'loading'}>
+      <div ref={grid} className="panel h-[28rem] overflow-y-auto" aria-busy={status === 'loading'}>
         <div className="sticky top-0 z-10 grid border-b border-line bg-panel" style={columns}>
           <span />
           {days.map((day) => {
@@ -83,7 +88,7 @@ export function CalendarPage() {
             <p key={h} style={{ height: HOUR }} className="relative pr-2 text-right text-xs text-muted"><span className="relative -top-2">{h > 0 && hourName(h)}</span></p>
           ))}</div>
           {days.map((day) => (
-            <div key={day} data-day={day} className="relative min-w-0 border-l border-line">
+            <div key={day} data-column={day} className="relative min-w-0 border-l border-line">
               {HOURS.map((h) => <div key={h} style={{ height: HOUR }} className={h > 0 ? 'border-t border-line' : ''} />)}
               {layOut(eventsOn(events, day).timed, day).map((b) => (
                 <button key={b.event.id} title={b.event.title} onClick={() => setOpen({ event: b.event, day })}
@@ -93,13 +98,13 @@ export function CalendarPage() {
                   {b.length >= 45 && <span className="w-full truncate opacity-80">{formatWhen(b.event)}</span>}
                 </button>
               ))}
-              {day === today && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 h-0.5 bg-danger" style={{ top: nowTop }} />}
+              {day === today && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 h-0.5 bg-danger" style={{ top: (hour + minute / 60) * HOUR }} />}
             </div>
           ))}
         </div>
       </div>
 
       {open && <EventDetails {...open} today={today} onClose={() => setOpen(null)} />}
-    </div>
+    </section>
   )
-}
+})

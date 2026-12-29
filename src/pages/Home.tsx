@@ -5,7 +5,7 @@ import { ItemRow, DueDate } from '../components/ItemRow'
 import { LogTimeButton } from '../components/LogTimeButton'
 import { Sessions } from '../components/Sessions'
 import { Empty } from '../components/ui'
-import { Upcoming } from '../components/Upcoming'
+import { Week } from '../components/Week'
 import { logByDay } from '../lib/days'
 import { useNow } from '../lib/hooks'
 import { placeName } from '../lib/places'
@@ -16,7 +16,7 @@ const DUE_SOON_DAYS = 14
 const RECENT_COUNT = 6
 
 export function Home() {
-  const { sections, items, sessions, data, running } = useStore()
+  const { sections, items, subtasks, sessions, data, running } = useStore()
   const now = useNow(Boolean(running))
   const today = dayOf(now)
 
@@ -28,12 +28,18 @@ export function Home() {
     if (id) sectionToday[id] = (sectionToday[id] ?? 0) + durationOnDay(s, today, now)
   }
 
+  // What's left in each section: its items plus their unchecked subtasks.
+  const active = new Map(items.map((i) => [i.id, i]))
+  const toDo: Record<string, number> = {}
+  for (const i of [...items, ...subtasks.filter((s) => !s.done).map((s) => active.get(s.item_id))]) {
+    if (i) toDo[i.section_id] = (toDo[i.section_id] ?? 0) + 1
+  }
+
   const horizon = addDays(today, DUE_SOON_DAYS)
   const due = items
     .filter((i) => i.due_date && i.due_date <= horizon)
     .sort((a, b) => a.due_date!.localeCompare(b.due_date!))
 
-  const active = new Map(items.map((i) => [i.id, i]))
   const recentIds = [...new Set(sessions.map((s) => s.item_id))].filter((id) => active.has(id)).slice(0, RECENT_COUNT)
 
   return (
@@ -49,15 +55,15 @@ export function Home() {
       {sections.length > 0 && (
         <nav aria-labelledby="home-sections">
           <h2 id="home-sections" className="heading">Sections</h2>
-          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">{sections.map((s) => {
-            const count = items.filter((i) => i.section_id === s.id).length
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">{sections.map((s) => {
+            const count = toDo[s.id] ?? 0
             const time = sectionToday[s.id] ?? 0
             return (
               <li key={s.id}>
                 <Link to={`/section/${s.id}`} className="panel block px-3.5 py-2.5 text-sm hover:bg-raised">
                   <span className="flex items-center justify-between gap-2">
                     <span className="truncate font-medium">{s.name}</span>
-                    {count > 0 && <span className="text-muted tabular-nums"><span className="sr-only">, items: </span>{count}</span>}
+                    {count > 0 && <span className="text-muted tabular-nums"><span className="sr-only">, to do: </span>{count}</span>}
                   </span>
                   <span className={`block tabular-nums ${time ? 'text-accent-text' : 'text-muted'}`}>{formatDuration(time)} today</span>
                 </Link>
@@ -67,25 +73,27 @@ export function Home() {
         </nav>
       )}
 
-      <Upcoming />
+      <Week />
 
-      <section>
-        <h2 className="heading">Due soon</h2>
-        {due.length ? (
-          <ul className="panel">{due.map((i) => (
-            <ItemRow key={i.id} item={i} detail={<><DueDate date={i.due_date!} today={today} /> · {placeName(data, i)}</>} />
-          ))}</ul>
-        ) : <Empty>Nothing due in the next two weeks.</Empty>}
-      </section>
+      <div className="grid gap-8 lg:grid-cols-2">
+        <section className="min-w-0">
+          <h2 className="heading">Due soon</h2>
+          {due.length ? (
+            <ul className="panel">{due.map((i) => (
+              <ItemRow key={i.id} item={i} detail={<><DueDate date={i.due_date!} today={today} /> · {placeName(data, i)}</>} />
+            ))}</ul>
+          ) : <Empty>Nothing due in the next two weeks.</Empty>}
+        </section>
 
-      <section>
-        <h2 className="heading">Recent</h2>
-        {recentIds.length ? (
-          <ul className="panel">{recentIds.map((id) => (
-            <ItemRow key={id} item={active.get(id)!} detail={placeName(data, active.get(id))} />
-          ))}</ul>
-        ) : <Empty>Open a section, add an item, and press start. It will show up here.</Empty>}
-      </section>
+        <section className="min-w-0">
+          <h2 className="heading">Recent</h2>
+          {recentIds.length ? (
+            <ul className="panel">{recentIds.map((id) => (
+              <ItemRow key={id} item={active.get(id)!} detail={placeName(data, active.get(id))} />
+            ))}</ul>
+          ) : <Empty>Open a section, add an item, and press start. It will show up here.</Empty>}
+        </section>
+      </div>
 
       {todays.length > 0 && (
         <section>
