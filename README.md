@@ -13,7 +13,7 @@ Everything is organized in levels, for example **Math > Linear Algebra > Strang 
 
 To change the order of any of these, drag the dots beside one up or down. Sections always show the dots under **Edit sections**. Items and subsections show them after clicking **Reorder**, and subtasks after clicking **Edit**.
 
-**Home** shows the time logged today, today's and tomorrow's Google Calendar events, a link to every section with its time logged today and how much is left in it (its items plus their unchecked subtasks), the calendar, what's overdue or due in the next two weeks, a start button for the items used most recently, and the purple calendar. Clicking a day on it opens that day in Stats.
+**Home** shows the time logged today, today's and tomorrow's Google Calendar events, a link to every section with its time logged today and how much is left in it (its items plus their unchecked subtasks), the calendar, what's overdue or due in the next two weeks, a start button for the items used most recently, and the purple calendar. Clicking a day on it opens that day in Stats. **Rearrange** puts these in a different order by dragging, and each device remembers its own order.
 
 On a computer, the button at the top of the sidebar shrinks it to a strip of icons. Each section's color in the sidebar is the one it has on the pie chart.
 

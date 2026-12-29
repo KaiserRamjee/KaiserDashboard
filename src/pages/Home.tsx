@@ -1,13 +1,15 @@
-import { useMemo } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Calendar } from '../components/Calendar'
 import { ItemRow, DueDate } from '../components/ItemRow'
 import { LogTimeButton } from '../components/LogTimeButton'
 import { Sessions } from '../components/Sessions'
-import { Empty } from '../components/ui'
+import { DragHandle, Empty } from '../components/ui'
 import { Upcoming } from '../components/Upcoming'
 import { Week } from '../components/Week'
 import { logByDay } from '../lib/days'
+import { useDragOrder } from '../lib/drag'
+import { BLOCKS, useHomeOrder, type Block } from '../lib/homeOrder'
 import { useNow } from '../lib/hooks'
 import { placeName } from '../lib/places'
 import { useStore } from '../lib/store'
@@ -20,6 +22,8 @@ export function Home() {
   const { sections, items, subtasks, sessions, data, running } = useStore()
   const now = useNow(Boolean(running))
   const today = dayOf(now)
+  const [order, setOrder] = useHomeOrder()
+  const [arranging, setArranging] = useState(false)
 
   const todays = sessions.filter((s) => durationOnDay(s, today, now) > 0 || !s.ended_at)
   const total = todays.reduce((sum, s) => sum + durationOnDay(s, today, now), 0)
@@ -43,6 +47,61 @@ export function Home() {
 
   const recentIds = [...new Set(sessions.map((s) => s.item_id))].filter((id) => active.has(id)).slice(0, RECENT_COUNT)
 
+  // Anything with nothing to show is left out, and its place on the page closes up.
+  const blocks: Record<Block, ReactNode> = {
+    sections: sections.length > 0 && (
+      <nav aria-labelledby="home-sections">
+        <h2 id="home-sections" className="heading">Sections</h2>
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">{sections.map((s) => {
+          const count = toDo[s.id] ?? 0
+          const time = sectionToday[s.id] ?? 0
+          return (
+            <li key={s.id}>
+              <Link to={`/section/${s.id}`} className="panel block px-3.5 py-2.5 text-sm hover:bg-raised">
+                <span className="flex items-center justify-between gap-2">
+                  <span className="truncate font-medium">{s.name}</span>
+                  {count > 0 && <span className="text-muted tabular-nums"><span className="sr-only">, to do: </span>{count}</span>}
+                </span>
+                <span className={`block tabular-nums ${time ? 'text-accent-text' : 'text-muted'}`}>{formatDuration(time)} today</span>
+              </Link>
+            </li>
+          )
+        })}</ul>
+      </nav>
+    ),
+    sessions: todays.length > 0 && (
+      <section>
+        <h2 className="heading">Today's sessions</h2>
+        <Sessions sessions={todays} now={now} showItem onDay={today} />
+      </section>
+    ),
+    upcoming: <Upcoming />,
+    calendar: <Week />,
+    due: (
+      <section>
+        <h2 className="heading">Due soon</h2>
+        {due.length ? (
+          <ul className="panel">{due.map((i) => (
+            <ItemRow key={i.id} item={i} detail={<><DueDate date={i.due_date!} today={today} /> · {placeName(data, i)}</>} />
+          ))}</ul>
+        ) : <Empty>Nothing due in the next two weeks.</Empty>}
+      </section>
+    ),
+    recent: (
+      <section>
+        <h2 className="heading">Recent</h2>
+        {recentIds.length ? (
+          <ul className="panel">{recentIds.map((id) => (
+            <ItemRow key={id} item={active.get(id)!} detail={placeName(data, active.get(id))} />
+          ))}</ul>
+        ) : <Empty>Open a section, add an item, and press start. It will show up here.</Empty>}
+      </section>
+    ),
+    year: <HomeCalendar />,
+  }
+  // These two are short, so they share a row on a computer when they're next to each other.
+  const paired = Math.abs(order.indexOf('due') - order.indexOf('recent')) === 1
+
   return (
     <div className="space-y-8">
       <header className="flex items-end justify-between gap-4">
@@ -50,63 +109,34 @@ export function Home() {
           <h1 className="text-sm font-medium text-muted">Logged today</h1>
           <p className="text-4xl font-semibold tabular-nums">{formatDuration(total)}</p>
         </div>
-        {items.length > 0 && <LogTimeButton itemId={recentIds[0] ?? items[0].id} />}
+        <div className="flex flex-wrap justify-end gap-2">
+          <button className="btn btn-quiet" onClick={() => setArranging(!arranging)}>{arranging ? 'Done' : 'Rearrange'}</button>
+          {items.length > 0 && !arranging && <LogTimeButton itemId={recentIds[0] ?? items[0].id} />}
+        </div>
       </header>
 
-      <Upcoming />
-
-      {sections.length > 0 && (
-        <nav aria-labelledby="home-sections">
-          <h2 id="home-sections" className="heading">Sections</h2>
-          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">{sections.map((s) => {
-            const count = toDo[s.id] ?? 0
-            const time = sectionToday[s.id] ?? 0
-            return (
-              <li key={s.id}>
-                <Link to={`/section/${s.id}`} className="panel block px-3.5 py-2.5 text-sm hover:bg-raised">
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="truncate font-medium">{s.name}</span>
-                    {count > 0 && <span className="text-muted tabular-nums"><span className="sr-only">, to do: </span>{count}</span>}
-                  </span>
-                  <span className={`block tabular-nums ${time ? 'text-accent-text' : 'text-muted'}`}>{formatDuration(time)} today</span>
-                </Link>
-              </li>
-            )
-          })}</ul>
-        </nav>
+      {arranging ? <Arrange order={order} onChange={setOrder} /> : (
+        <div className="grid gap-8 lg:grid-cols-2">{order.map((b) => (
+          <div key={b} data-block={b} className={`min-w-0 empty:hidden ${paired && (b === 'due' || b === 'recent') ? '' : 'lg:col-span-2'}`}>{blocks[b]}</div>
+        ))}</div>
       )}
-
-      <Week />
-
-      <div className="grid gap-8 lg:grid-cols-2">
-        <section className="min-w-0">
-          <h2 className="heading">Due soon</h2>
-          {due.length ? (
-            <ul className="panel">{due.map((i) => (
-              <ItemRow key={i.id} item={i} detail={<><DueDate date={i.due_date!} today={today} /> · {placeName(data, i)}</>} />
-            ))}</ul>
-          ) : <Empty>Nothing due in the next two weeks.</Empty>}
-        </section>
-
-        <section className="min-w-0">
-          <h2 className="heading">Recent</h2>
-          {recentIds.length ? (
-            <ul className="panel">{recentIds.map((id) => (
-              <ItemRow key={id} item={active.get(id)!} detail={placeName(data, active.get(id))} />
-            ))}</ul>
-          ) : <Empty>Open a section, add an item, and press start. It will show up here.</Empty>}
-        </section>
-      </div>
-
-      {todays.length > 0 && (
-        <section>
-          <h2 className="heading">Today's sessions</h2>
-          <Sessions sessions={todays} now={now} showItem onDay={today} />
-        </section>
-      )}
-
-      <HomeCalendar />
     </div>
+  )
+}
+
+/** Home as a short list of names, since the real blocks are too tall to drag around. */
+function Arrange({ order, onChange }: { order: Block[]; onChange: (order: string[]) => void }) {
+  const { row, handle } = useDragOrder(order, onChange)
+  return (
+    <section>
+      <h2 className="heading">Drag these into the order you want</h2>
+      <ul className="panel">{order.map((b) => (
+        <li key={b} className="flex items-center justify-between border-b border-line py-2 pr-3 pl-4 last:border-0" {...row(b)}>
+          <span className="font-medium">{BLOCKS[b]}</span>
+          <DragHandle name={BLOCKS[b]} {...handle(b)} />
+        </li>
+      ))}</ul>
+    </section>
   )
 }
 
