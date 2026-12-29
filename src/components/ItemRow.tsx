@@ -18,8 +18,8 @@ export function ItemRow({ item, detail, extra, row }: { item: Item; detail: Reac
   return (
     <li className="flex items-center gap-2 border-b border-line py-2 pr-3 pl-4 last:border-0" {...row}>
       <Link to={`/item/${item.id}`} className="min-w-0 flex-1 py-1">
-        <span className="block truncate font-medium">{item.name}</span>
-        <span className="block truncate text-sm text-muted">{detail}</span>
+        <span className="block font-medium break-words">{item.name}</span>
+        <span className="block text-sm break-words text-muted">{detail}</span>
       </Link>
       {extra}
       {!archivedAt(data, item) && <TimerButton itemId={item.id} name={item.name} />}

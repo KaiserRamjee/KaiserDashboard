@@ -64,8 +64,8 @@ function Subsections({ section, now }: { section: Section; now: number }) {
           return (
             <li key={s.id} className="flex items-center gap-2 border-b border-line py-2 pr-3 pl-4 last:border-0" {...row(s.id)}>
               <Link to={`/subsection/${s.id}`} className="min-w-0 flex-1 py-1">
-                <span className="block truncate font-medium">{s.name}</span>
-                <span className="block truncate text-sm text-muted">{count} {count === 1 ? 'item' : 'items'} · {formatDuration(time)}</span>
+                <span className="block font-medium break-words">{s.name}</span>
+                <span className="block text-sm break-words text-muted">{count} {count === 1 ? 'item' : 'items'} · {formatDuration(time)}</span>
               </Link>
               {ordering && <DragHandle name={s.name} {...handle(s.id)} />}
             </li>

@@ -62,8 +62,8 @@ export function ItemList({ section, subsection, now }: { section: Section; subse
               {archivedSubsections.map((s) => (
                 <li key={s.id} className="flex items-center gap-2 border-b border-line py-2 pr-3 pl-4 last:border-0">
                   <Link to={`/subsection/${s.id}`} className="min-w-0 flex-1 py-1">
-                    <span className="block truncate font-medium">{s.name}</span>
-                    <span className="block truncate text-sm text-muted">Subsection · {when(s.archived_at!)}</span>
+                    <span className="block font-medium break-words">{s.name}</span>
+                    <span className="block text-sm break-words text-muted">Subsection · {when(s.archived_at!)}</span>
                   </Link>
                   {!closed && <RestoreButton table="subsections" id={s.id} name={s.name} />}
                 </li>
