@@ -25,6 +25,15 @@ Press play on an item or a subtask to start timing it. A bar at the bottom shows
 - It runs until it's stopped, even if the tab is closed or the device is off.
 - Clicking the time in the bar fills the window with it, along with what's being timed and today's total for that item. The screen stays on while it's showing, where the browser allows it. The button in the corner also hides the browser's own bars, on devices that support it. **Escape** or the X goes back to the page, and the stopwatch keeps running.
 
+#### Pomodoro
+
+**Pomodoro**, in the bar or the big stopwatch, gives the running session a countdown instead: 25 minutes of work and 5 of break to start. Click **25 / 5 min** in the corner of the big stopwatch to change them. On a phone, the button is only in the big stopwatch.
+
+- Nothing happens on its own. At zero the clock keeps counting, with a plus sign, until **Break** or **Stop**. A break does the same until **Start** or **Done**.
+- Breaks aren't logged. Each stretch of work is its own session, with all of its time, including any past zero.
+- It stays on through breaks and when switching items, until **Stop** or **Done**. Those also ask for the item's stats, and breaks don't.
+- A break left for three hours stops showing.
+
 ### Logging and editing time
 
 Each stretch of logged time is a **session**. Besides the stopwatch, **Log time** on Home or an item's page adds one by typing its start and stop. Click any session, on Home or on its item's page, to change its start, stop, total time, item, subtask, stats, or note, or to delete it. Changing the total keeps the start and moves the stop.
@@ -92,7 +101,7 @@ The browser talks straight to Supabase, and the database decides what is allowed
 
 **Loading and syncing.** After sign-in, the app loads all the data into memory (`src/lib/store.tsx`). Every change is saved to the database, which then announces it to the other open devices. The app also reloads when a device reconnects or the tab is reopened, so nothing missed while offline stays missing.
 
-**The stopwatch** isn't counting anywhere. Starting it saves a session with a start time and no stop time, and the screen shows the current time minus that start. Stopping it fills in the stop time. Both times come from the database's clock. A database rule allows only one session without a stop time.
+**The stopwatch** isn't counting anywhere. Starting it saves a session with a start time and no stop time, and the screen shows the current time minus that start. Pomodoro only changes how that's shown, and a break is counted from the last session's stop time. Stopping it fills in the stop time. Both times come from the database's clock. A database rule allows only one session without a stop time.
 
 **Eastern time.** The database stores exact moments. `src/lib/time.ts` converts them to and from Eastern time, including the days when the clocks change, and splits sessions at midnight.
 
@@ -104,10 +113,10 @@ The browser talks straight to Supabase, and the database decides what is allowed
 | `subsections` | One optional group in a section | section, name, order, archived date |
 | `items` | One item in a section, or in one of its subsections | name, notes, links, due date, order, archived date |
 | `subtasks` | One checklist line in an item | name, done, order |
-| `sessions` | One stretch of time on an item | item, optional subtask, start, stop, note |
+| `sessions` | One stretch of time on an item | item, optional subtask, start, stop, note, Pomodoro or not |
 | `stat_definitions` | One custom stat on an item | name, unit, adds up or latest value |
 | `stat_entries` | One number for one stat in one session | stat, session, value |
-| `settings` | The usual day | wake, sleep |
+| `settings` | The usual day and Pomodoro lengths | wake, sleep, work and break minutes |
 | `day_overrides` | Different hours for one day | day, wake, sleep |
 
 Deleting a subtask keeps the time logged on it. A session and its stats are saved in one step (`save_session` in the database), so one can't be saved without the other.
@@ -130,6 +139,7 @@ src/
   lib/store.tsx      all data, live syncing, and every save
   lib/stats.ts       works out each stat's current value
   lib/days.ts        time per day and section, and unlogged time
+  lib/pomodoro.ts    the Pomodoro countdown and breaks
   lib/events.ts      loads calendar events and places them on the week
   lib/drag.ts        dragging a list into a new order
   lib/places.ts      where items are, and whether they're archived

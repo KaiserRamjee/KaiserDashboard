@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
-import { useNow, useRemembered, useWide } from '../lib/hooks'
+import { useCurrent, useRemembered, useWide } from '../lib/hooks'
 import { placeName } from '../lib/places'
+import { clockFor, onBreak } from '../lib/pomodoro'
 import { useStore } from '../lib/store'
-import { duration, formatClock } from '../lib/time'
 import { BigTimer } from './BigTimer'
 import { FinishDialog } from './FinishDialog'
 import { Icon } from './Icon'
@@ -51,25 +51,36 @@ export function Layout() {
 }
 
 function TimerBar({ expand, onExpand }: { expand: RefObject<HTMLButtonElement | null>; onExpand: () => void }) {
-  const { running, data, stopTimer } = useStore()
-  const now = useNow(Boolean(running))
-  if (!running) return null
-  const item = data.items[running.item_id]
-  const subtask = running.subtask_id ? data.subtasks[running.subtask_id] : null
+  const { data, lengths, startTimer, stopTimer, endBreak, update } = useStore()
+  const { current, now } = useCurrent()
+  if (!current) return null
+  const item = data.items[current.item_id]
+  const subtask = current.subtask_id ? data.subtasks[current.subtask_id] : null
+  const resting = onBreak(current)
+  const clock = clockFor(current, lengths, now)
   return (
     <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] md:left-(--sidebar)">
-      <div className="mx-auto flex max-w-3xl items-center gap-4 px-4 py-3 md:px-8">
-        <Link to={`/item/${running.item_id}`} className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium">{item?.name}</span>
-          <span className="block truncate text-xs text-muted">{subtask?.name ?? placeName(data, item)}</span>
+      <div className="mx-auto flex max-w-3xl items-center gap-2 px-4 py-3 sm:gap-4 md:px-8">
+        <Link to={`/item/${current.item_id}`} className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">{resting ? 'Break' : item?.name}</span>
+          <span className="block truncate text-xs text-muted">{resting ? item?.name : subtask?.name ?? placeName(data, item)}</span>
         </Link>
         <button ref={expand} onClick={onExpand} title="Show it big"
-          className="group flex min-h-10 items-center gap-2 rounded-lg text-xl font-semibold tabular-nums">
-          {formatClock(duration(running, now))}
+          className={`group flex min-h-10 items-center gap-2 rounded-lg text-xl font-semibold tabular-nums ${clock.over ? 'text-accent-text' : ''}`}>
+          {clock.text}
           <span className="text-muted group-hover:text-text"><Icon name="expand" /></span>
           <span className="sr-only">Show it big</span>
         </button>
-        <button className="btn btn-primary" onClick={() => stopTimer(running.id)}><Icon name="stop" />Stop</button>
+        {resting ? <>
+          <button className="btn btn-primary" onClick={() => startTimer(current.item_id, current.subtask_id)}><Icon name="play" />Start</button>
+          <button className="btn btn-quiet" onClick={() => endBreak(current.id)}>Done</button>
+        </> : <>
+          {/* A phone has no room for this one, but the big stopwatch has it too. */}
+          {current.pomodoro
+            ? <button className="btn btn-quiet" onClick={() => stopTimer(current.id, true)}>Break</button>
+            : <button className="btn btn-quiet max-sm:hidden" onClick={() => update('sessions', current.id, { pomodoro: 'focus' })}>Pomodoro</button>}
+          <button className="btn btn-primary" onClick={() => stopTimer(current.id)}><Icon name="stop" />Stop</button>
+        </>}
       </div>
     </div>
   )

@@ -37,6 +37,7 @@ beforeAll(async () => {
   await db.exec(read('../supabase/migrations/002_stats.sql'))
   await db.exec(read('../supabase/migrations/003_day_hours.sql'))
   await db.exec(read('../supabase/migrations/004_subsections.sql'))
+  await db.exec(read('../supabase/migrations/005_pomodoro.sql'))
   await db.exec(`insert into auth.users (id) values ('${ME}'), ('${OTHER}')`)
 })
 beforeEach(() => as('authenticated', ME))
@@ -114,6 +115,43 @@ describe('stopwatch', () => {
     await one('select * from start_timer($1)', [b.id])
     expect((await db.query('select * from stop_timer($1)', [first.id])).rows).toHaveLength(0)
     expect((await db.query('select * from sessions where ended_at is null')).rows).toHaveLength(1)
+  })
+})
+
+describe('pomodoro', () => {
+  const modes = async () => (await db.query<any>('select pomodoro from sessions order by created_at, ended_at nulls last')).rows.map((r) => r.pomodoro)
+
+  it('is off unless asked for', async () => {
+    const item = await makeItem()
+    const session = await one('select * from start_timer($1)', [item.id])
+    expect(session.pomodoro).toBeNull()
+    expect((await one('select * from stop_timer($1)', [session.id])).pomodoro).toBeNull()
+  })
+
+  it('stops for a break, and starting again ends the break', async () => {
+    const item = await makeItem()
+    const first = await one('select * from start_timer($1, null, true)', [item.id])
+    expect(first.pomodoro).toBe('focus')
+    const rest = await one('select * from stop_timer($1, true)', [first.id])
+    expect(rest.pomodoro).toBe('break')
+    expect(rest.ended_at).not.toBeNull()
+    await one('select * from start_timer($1, null, true)', [item.id])
+    expect(await modes()).toEqual(['focus', 'focus'])
+  })
+
+  it("leaves another account's break alone", async () => {
+    const first = await one('select * from start_timer($1, null, true)', [(await makeItem()).id])
+    await one('select * from stop_timer($1, true)', [first.id])
+    await as('authenticated', OTHER)
+    await one('select * from start_timer($1)', [(await makeItem()).id])
+    await as('authenticated', ME)
+    expect(await modes()).toEqual(['break'])
+  })
+
+  it('starts at 25 and 5 minutes and refuses lengths that make no sense', async () => {
+    expect(await one('insert into settings default values returning focus_minutes, break_minutes'))
+      .toEqual({ focus_minutes: 25, break_minutes: 5 })
+    await expect(db.query('update settings set focus_minutes = 0')).rejects.toThrow()
   })
 })
 

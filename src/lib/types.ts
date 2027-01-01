@@ -27,6 +27,8 @@ export type Session = Row & {
   started_at: string
   ended_at: string | null
   note: string
+  /** Null is the plain stopwatch. 'break' means it ended in a break that's still going. */
+  pomodoro: 'focus' | 'break' | null
 }
 
 /** 'sum' adds every entry up. 'latest' shows the newest one. */
@@ -38,7 +40,7 @@ export type StatDefinition = Row & { item_id: string; name: string; unit: string
 export type StatEntry = Row & { item_id: string; stat_id: string; session_id: string; value: number }
 
 /** Wake and sleep are Eastern times like 08:00:00. */
-export type Settings = Row & { wake: string; sleep: string }
+export type Settings = Row & { wake: string; sleep: string; focus_minutes: number; break_minutes: number }
 export type DayOverride = Row & { day: string; wake: string; sleep: string }
 
 export type Tables = {

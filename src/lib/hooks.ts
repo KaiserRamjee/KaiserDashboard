@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { currentSession } from './pomodoro'
 import { useStore } from './store'
 import { duration } from './time'
 
@@ -11,6 +12,13 @@ export function useNow(fast: boolean): number {
     return () => clearInterval(id)
   }, [fast])
   return now
+}
+
+/** What the stopwatch is showing, running or on a break, and the current time. */
+export function useCurrent() {
+  const { sessions } = useStore()
+  const now = useNow(currentSession(sessions, Date.now()) !== null)
+  return { current: currentSession(sessions, now), now }
 }
 
 /** Whether the window is wide enough for the menu to stay open beside the page. */

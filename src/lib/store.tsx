@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { USUAL_HOURS, type Hours } from './days'
 import { archivedAt, byOrder } from './places'
+import { currentSession, onBreak, USUAL_LENGTHS, type Lengths } from './pomodoro'
 import { statValues } from './stats'
 import { supabase } from './supabase'
 import type { DayOverride, Session, Settings, StatEntry, TableName, Tables } from './types'
@@ -162,6 +163,15 @@ function useStoreValue() {
         if (row) apply(table, row)
         return row
       },
+      /** Saves how long Pomodoro work and breaks are. */
+      async saveLengths({ focus, rest }: Lengths) {
+        // The database's own starting hours aren't the app's, so a first row needs both.
+        const first = Object.keys(latest.current.settings).length ? {} : USUAL_HOURS
+        const row = await attempt<Settings>(() => supabase.from('settings')
+          .upsert({ ...first, focus_minutes: focus, break_minutes: rest } as never, { onConflict: 'user_id' }).select().single())
+        if (row) apply('settings', row)
+        return row
+      },
       async remove(table: 'items' | 'subtasks' | 'sessions' | 'stat_definitions' | 'day_overrides', id: string) {
         const row = await attempt(() => supabase.from(table).delete().eq('id', id).select())
         if (row) drop(table, id)
@@ -181,34 +191,47 @@ function useStoreValue() {
         })
         if (!ok) load()
       },
+      /** Pomodoro carries over when switching items or coming back from a break, until it's stopped. */
       async startTimer(itemId: string, subtaskId: string | null = null) {
         // Looked up first, because live syncing can report the switch before the reply arrives.
-        const previous = Object.values(latest.current.sessions).find((s) => !s.ended_at)
+        const previous = currentSession(Object.values(latest.current.sessions), Date.now())
         const row = await attempt<Session>(() =>
-          supabase.rpc('start_timer', { p_item: itemId, p_subtask: subtaskId }).single())
+          supabase.rpc('start_timer', { p_item: itemId, p_subtask: subtaskId, p_pomodoro: Boolean(previous?.pomodoro) }).single())
         if (!row) return
         changes.current++
         setData((d) => {
-          // The database just stopped whatever was running. Match it here.
+          // The database just stopped whatever was running and ended any break. Match it here.
           const sessions = { ...d.sessions }
           for (const s of Object.values(sessions)) {
             if (!s.ended_at && s.id !== row.id) {
               sessions[s.id] = { ...s, ended_at: row.started_at, updated_at: row.updated_at }
+            } else if (onBreak(s)) {
+              sessions[s.id] = { ...s, pomodoro: 'focus', updated_at: row.updated_at }
             }
           }
           return applyRow({ ...d, sessions }, 'sessions', row)
         })
-        if (previous) askForStats(previous)
+        // Going back to the same item after a break isn't the end of working on it.
+        if (previous && !(onBreak(previous) && previous.item_id === itemId)) askForStats(previous)
       },
-      /** Returns false if it couldn't be stopped. */
-      async stopTimer(sessionId: string) {
-        const rows = await attempt<Session[]>(() => supabase.rpc('stop_timer', { p_session: sessionId }))
+      /** Stops for good, or for a break. Returns false if it couldn't be stopped. */
+      async stopTimer(sessionId: string, forBreak = false) {
+        const rows = await attempt<Session[]>(() => supabase.rpc('stop_timer', { p_session: sessionId, p_break: forBreak }))
         if (!rows) return false
         if (!rows[0]) load() // Already stopped on another device.
         else {
           apply('sessions', rows[0])
-          askForStats(rows[0])
+          if (!forBreak) askForStats(rows[0])
         }
+        return true
+      },
+      /** Ends a break without going back to work. Returns false if that didn't save. */
+      async endBreak(sessionId: string) {
+        const row = await attempt<Session>(() =>
+          supabase.from('sessions').update({ pomodoro: 'focus' } as never).eq('id', sessionId).select().single())
+        if (!row) return false
+        apply('sessions', row)
+        askForStats(row)
         return true
       },
       /** Adds a session (null id) or changes one. Null stats leaves its stats alone. */
@@ -248,9 +271,14 @@ function useStoreValue() {
     return { usual, override: (day: string) => byDay.get(day), on: (day: string): Hours => byDay.get(day) ?? usual }
   }, [data.settings, data.day_overrides])
 
+  const lengths = useMemo((): Lengths => {
+    const saved = Object.values(data.settings)[0]
+    return { focus: saved?.focus_minutes ?? USUAL_LENGTHS.focus, rest: saved?.break_minutes ?? USUAL_LENGTHS.rest }
+  }, [data.settings])
+
   const running = lists.sessions.find((s) => !s.ended_at) ?? null
 
-  return { data, ...lists, hours, running, finishing, setFinishing, status, message, setMessage, load, ...actions }
+  return { data, ...lists, hours, lengths, running, finishing, setFinishing, status, message, setMessage, load, ...actions }
 }
 
 type Store = ReturnType<typeof useStoreValue>
