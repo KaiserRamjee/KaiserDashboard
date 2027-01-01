@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { useCurrent, useFullscreen, useScreenOn } from '../lib/hooks'
-import { placeName } from '../lib/places'
+import { itemName, placeName } from '../lib/places'
 import { clockFor, onBreak } from '../lib/pomodoro'
 import { useStore } from '../lib/store'
 import { dayOf, dayStart, durationOnDay, formatDuration } from '../lib/time'
@@ -102,7 +102,7 @@ export function BigTimer({ opener, onClose }: { opener: RefObject<HTMLButtonElem
       <div className="m-auto flex w-full flex-col items-center gap-[2dvh] px-6 pb-6 text-center [@media(max-height:30rem)]:py-3">
         <div className="max-w-full [@media(max-height:30rem)]:px-20">
           <p className="text-[clamp(1.25rem,4dvh,2.5rem)] leading-tight font-semibold text-balance wrap-anywhere">{resting ? 'Break' : item?.name}</p>
-          <p className="mt-1 text-[clamp(0.875rem,2.5dvh,1.5rem)] text-muted wrap-anywhere">{resting ? item?.name : subtask?.name ?? placeName(data, item)}</p>
+          <p className="mt-1 text-[clamp(0.875rem,2.5dvh,1.5rem)] text-muted wrap-anywhere">{resting ? itemName(data, item) : subtask?.name ?? placeName(data, item)}</p>
         </div>
         <p role="timer" className={`leading-none font-semibold whitespace-nowrap tabular-nums ${clock.over ? 'text-accent-text' : ''}`}
           style={{ fontSize: `min(50dvh, calc((100vw - 4rem) / ${ems}))` }}>{clock.text}</p>
@@ -112,7 +112,7 @@ export function BigTimer({ opener, onClose }: { opener: RefObject<HTMLButtonElem
           </div>
         )}
         <p className="text-[clamp(0.875rem,2.5dvh,1.5rem)] text-muted">
-          Today on this item: {formatDuration(earlier + (session.ended_at ? 0 : durationOnDay(session, today, now)))}
+          {item?.general ? 'General time today' : 'Today on this item'}: {formatDuration(earlier + (session.ended_at ? 0 : durationOnDay(session, today, now)))}
         </p>
         <div className="mt-[1dvh] flex flex-wrap justify-center gap-2">
           {resting ? <>

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { itemName } from '../lib/places'
 import { useStore } from '../lib/store'
 import { formatStat } from '../lib/stats'
 import { dayOf, duration, durationOnDay, formatDay, formatDuration, formatTime } from '../lib/time'
@@ -44,7 +45,7 @@ export function Sessions({ sessions, now, showItem, onDay }: Props) {
             <li key={s.id} className="border-b border-line last:border-0">
               <button onClick={() => setEditing(s.id)} className="flex w-full items-center gap-4 px-4 py-3 text-left hover:bg-raised">
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{showItem ? data.items[s.item_id]?.name : `${day}, ${range}`}</span>
+                  <span className="block truncate text-sm font-medium">{showItem ? itemName(data, data.items[s.item_id]) : `${day}, ${range}`}</span>
                   <span className="block truncate text-sm text-muted">
                     {[showItem && (day === 'Today' ? range : `${day}, ${range}`), subtask, ...entries[s.id], s.note].filter(Boolean).join(' · ')}
                   </span>

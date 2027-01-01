@@ -1,10 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { USUAL_HOURS, type Hours } from './days'
-import { archivedAt, byOrder } from './places'
+import { archivedAt, byOrder, parseGeneralKey, resolveKey } from './places'
 import { currentSession, onBreak, USUAL_LENGTHS, type Lengths } from './pomodoro'
 import { statValues } from './stats'
 import { supabase } from './supabase'
-import type { DayOverride, Session, Settings, StatEntry, TableName, Tables } from './types'
+import type { DayOverride, Item, Session, Settings, StatEntry, TableName, Tables } from './types'
 
 // All data is loaded once and kept in memory. Every change, whether made here
 // or on another device, comes back as a row and goes through applyRow.
@@ -59,7 +59,7 @@ function useStoreValue() {
   const [data, setData] = useState<Data>(EMPTY)
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [message, setMessage] = useState<string | null>(null)
-  // A session that just ended on this device and has stats to fill in.
+  // A session that just ended on this device and has stats or a note to fill in.
   const [finishing, setFinishing] = useState<string | null>(null)
   const latest = useRef(data)
   latest.current = data
@@ -138,12 +138,25 @@ function useStoreValue() {
       }
     }
 
-    function askForStats(session: Session) {
-      const { stat_definitions } = latest.current
-      if (Object.values(stat_definitions).some((d) => d.item_id === session.item_id)) setFinishing(session.id)
+    /** Asks for an item's stats, or what general time was spent on. */
+    function askAbout(session: Session) {
+      const { stat_definitions, items } = latest.current
+      if (items[session.item_id]?.general || Object.values(stat_definitions).some((d) => d.item_id === session.item_id)) setFinishing(session.id)
+    }
+
+    /** The item id for a key from generalKey, making the hidden item if needed. Null if that fails. */
+    async function itemFor(key: string): Promise<string | null> {
+      const id = resolveKey(latest.current.items, key)
+      const place = parseGeneralKey(id)
+      if (!place) return id
+      const row = await attempt<Item>(() =>
+        supabase.rpc('general_item', { p_section: place.section_id, p_subsection: place.subsection_id }).single())
+      if (row) apply('items', row)
+      return row?.id ?? null
     }
 
     return {
+      itemFor,
       async add<T extends TableName>(table: T, values: Partial<Tables[T]>) {
         const row = await attempt<Tables[T]>(() => supabase.from(table).insert(values as never).select().single())
         if (row) apply(table, row)
@@ -192,7 +205,9 @@ function useStoreValue() {
         if (!ok) load()
       },
       /** Pomodoro carries over when switching items or coming back from a break, until it's stopped. */
-      async startTimer(itemId: string, subtaskId: string | null = null) {
+      async startTimer(key: string, subtaskId: string | null = null) {
+        const itemId = await itemFor(key)
+        if (!itemId) return
         // Looked up first, because live syncing can report the switch before the reply arrives.
         const previous = currentSession(Object.values(latest.current.sessions), Date.now())
         const row = await attempt<Session>(() =>
@@ -212,7 +227,7 @@ function useStoreValue() {
           return applyRow({ ...d, sessions }, 'sessions', row)
         })
         // Going back to the same item after a break isn't the end of working on it.
-        if (previous && !(onBreak(previous) && previous.item_id === itemId)) askForStats(previous)
+        if (previous && !(onBreak(previous) && previous.item_id === itemId)) askAbout(previous)
       },
       /** Stops for good, or for a break. Returns false if it couldn't be stopped. */
       async stopTimer(sessionId: string, forBreak = false) {
@@ -221,7 +236,7 @@ function useStoreValue() {
         if (!rows[0]) load() // Already stopped on another device.
         else {
           apply('sessions', rows[0])
-          if (!forBreak) askForStats(rows[0])
+          if (!forBreak) askAbout(rows[0])
         }
         return true
       },
@@ -231,7 +246,7 @@ function useStoreValue() {
           supabase.from('sessions').update({ pomodoro: 'focus' } as never).eq('id', sessionId).select().single())
         if (!row) return false
         apply('sessions', row)
-        askForStats(row)
+        askAbout(row)
         return true
       },
       /** Adds a session (null id) or changes one. Null stats leaves its stats alone. */
@@ -253,8 +268,8 @@ function useStoreValue() {
   const lists = useMemo(() => {
     return {
       sections: Object.values(data.sections).filter((s) => !s.archived_at).sort(byOrder),
-      /** Everything not in the archive. */
-      items: Object.values(data.items).filter((i) => !archivedAt(data, i)).sort(byOrder),
+      /** Everything not in the archive. Leaves out the hidden ones for general time. */
+      items: Object.values(data.items).filter((i) => !i.general && !archivedAt(data, i)).sort(byOrder),
       subtasks: Object.values(data.subtasks).sort(byOrder),
       /** Newest first. */
       sessions: Object.values(data.sessions).sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at)),

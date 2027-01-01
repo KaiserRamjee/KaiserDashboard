@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { ArchiveButton, ArchivedNotice } from '../components/Archiving'
+import { ArchivedNotice } from '../components/Archiving'
+import { GeneralTime, PlaceTotal } from '../components/GeneralTime'
 import { ItemList } from '../components/ItemList'
-import { AddForm, DragHandle } from '../components/ui'
+import { AddForm, DragHandle, TimerButton } from '../components/ui'
 import { useDragOrder } from '../lib/drag'
 import { useItemTotals, useNow } from '../lib/hooks'
-import { byOrder, endOf } from '../lib/places'
+import { byOrder, endOf, generalKey } from '../lib/places'
 import { useStore } from '../lib/store'
 import { dayOf, formatDuration } from '../lib/time'
 import type { Section } from '../lib/types'
@@ -17,16 +18,21 @@ export function SectionPage() {
   const now = useNow(Boolean(running))
   const section = data.sections[id]
   if (!section) return <NotFound />
+  const place = { section_id: id, subsection_id: null }
 
   return (
     <div className="space-y-6">
-      <header className="flex items-center justify-between gap-4">
-        <h1 className="min-w-0 text-2xl font-semibold break-words">{section.name}</h1>
-        {!section.archived_at && <ArchiveButton table="sections" id={id} />}
+      <header>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="min-w-0 text-2xl font-semibold break-words">{section.name}</h1>
+          {!section.archived_at && <TimerButton itemId={generalKey(data.items, place)} name={section.name} />}
+        </div>
+        <PlaceTotal place={place} now={now} archived={Boolean(section.archived_at)} />
       </header>
       {section.archived_at && <ArchivedNotice table="sections" row={section} today={dayOf(now)} />}
       <Subsections key={id} section={section} now={now} />
       <ItemList section={section} now={now} />
+      <GeneralTime place={place} now={now} />
     </div>
   )
 }
@@ -59,7 +65,7 @@ function Subsections({ section, now }: { section: Section; now: number }) {
       {list.length > 0 && (
         <ul className="panel">{list.map((s) => {
           const inside = items.filter((i) => i.subsection_id === s.id)
-          const count = inside.filter((i) => !i.archived_at).length
+          const count = inside.filter((i) => !i.general && !i.archived_at).length
           const time = inside.reduce((sum, i) => sum + (totals[i.id] ?? 0), 0)
           return (
             <li key={s.id} className="flex items-center gap-2 border-b border-line py-2 pr-3 pl-4 last:border-0" {...row(s.id)}>

@@ -11,7 +11,7 @@ import { logByDay } from '../lib/days'
 import { useDragOrder } from '../lib/drag'
 import { BLOCKS, useHomeOrder, type Block } from '../lib/homeOrder'
 import { useNow } from '../lib/hooks'
-import { placeName } from '../lib/places'
+import { generalKey, placeName } from '../lib/places'
 import { useStore } from '../lib/store'
 import { addDays, dayOf, durationOnDay, formatDuration } from '../lib/time'
 
@@ -111,7 +111,9 @@ export function Home() {
         </div>
         <div className="flex flex-wrap justify-end gap-2">
           <button className="btn btn-quiet" onClick={() => setArranging(!arranging)}>{arranging ? 'Done' : 'Rearrange'}</button>
-          {items.length > 0 && !arranging && <LogTimeButton itemId={recentIds[0] ?? items[0].id} />}
+          {sections.length > 0 && !arranging && (
+            <LogTimeButton itemId={recentIds[0] ?? items[0]?.id ?? generalKey(data.items, { section_id: sections[0].id, subsection_id: null })} />
+          )}
         </div>
       </header>
 

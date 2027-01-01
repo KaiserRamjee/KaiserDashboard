@@ -43,8 +43,8 @@ export const Week = memo(function Week() {
   const events = hideGoogle ? [] : all
   const colors = useMemo(() => sectionColors(data.sections), [data.sections])
   const logged = useMemo(
-    () => (hideLogged ? [] : loggedEvents(sessions, data.items, dayStart(from), dayStart(addDays(from, count)), now)),
-    [hideLogged, sessions, data.items, from, count, now],
+    () => (hideLogged ? [] : loggedEvents(sessions, data, dayStart(from), dayStart(addDays(from, count)), now)),
+    [hideLogged, sessions, data.items, data.sections, data.subsections, from, count, now],
   )
 
   const [hour, minute] = toInput(now).split('T')[1].split(':').map(Number)

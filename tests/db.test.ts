@@ -38,6 +38,7 @@ beforeAll(async () => {
   await db.exec(read('../supabase/migrations/003_day_hours.sql'))
   await db.exec(read('../supabase/migrations/004_subsections.sql'))
   await db.exec(read('../supabase/migrations/005_pomodoro.sql'))
+  await db.exec(read('../supabase/migrations/006_general_time.sql'))
   await db.exec(`insert into auth.users (id) values ('${ME}'), ('${OTHER}')`)
 })
 beforeEach(() => as('authenticated', ME))
@@ -152,6 +153,34 @@ describe('pomodoro', () => {
     expect(await one('insert into settings default values returning focus_minutes, break_minutes'))
       .toEqual({ focus_minutes: 25, break_minutes: 5 })
     await expect(db.query('update settings set focus_minutes = 0')).rejects.toThrow()
+  })
+})
+
+describe('general time', () => {
+  const general = (section: string, subsection: string | null = null) => one('select * from general_item($1, $2)', [section, subsection])
+
+  it('makes one hidden item for each section and subsection, once', async () => {
+    const { section_id } = await makeItem()
+    const sub = await makeSubsection(section_id, 'Linear Algebra')
+    const [a, b] = [await general(section_id), await general(section_id, sub.id)]
+    expect(a).toMatchObject({ name: 'General', general: true, section_id, subsection_id: null })
+    expect(b).toMatchObject({ general: true, section_id, subsection_id: sub.id })
+    expect((await general(section_id)).id).toBe(a.id)
+    expect((await general(section_id, sub.id)).id).toBe(b.id)
+    expect((await db.query('select * from items where general')).rows).toHaveLength(2)
+    expect((await one('select * from start_timer($1)', [a.id])).item_id).toBe(a.id)
+  })
+
+  it("refuses someone else's section, a mismatched subsection, and signed-out visitors", async () => {
+    const [x, y] = [await makeItem(), await one(`insert into sections (name) values ('Math') returning *`)]
+    const sub = await makeSubsection(y.id, 'Linear Algebra')
+    await expect(general(x.section_id, sub.id)).rejects.toThrow()
+    await general(y.id)
+    await as('authenticated', OTHER)
+    await expect(general(x.section_id)).rejects.toThrow()
+    await expect(general(y.id)).rejects.toThrow()
+    await as('anon')
+    await expect(general(x.section_id)).rejects.toThrow(/permission denied/)
   })
 })
 

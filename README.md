@@ -34,9 +34,17 @@ Press play on an item or a subtask to start timing it. A bar at the bottom shows
 - It stays on through breaks and when switching items, until **Stop** or **Done**. Those also ask for the item's stats, and breaks don't.
 - A break left for three hours stops showing.
 
+### General time
+
+For something useful that isn't worth its own item, such as a random video, press play next to the name of a section or subsection, or use **Log time** on its page. It counts as **General** time there.
+
+- Stopping it asks what it was. That's saved as the session's note, and it's fine to skip.
+- It counts in every total and in Stats, but it isn't an item, so it's never in the item lists or the number left to do. Its sessions are listed at the bottom of the section's or subsection's page.
+- If it turns into something bigger, make an item and move the session there by changing its **Item**.
+
 ### Logging and editing time
 
-Each stretch of logged time is a **session**. Besides the stopwatch, **Log time** on Home or an item's page adds one by typing its start and stop. Click any session, on Home or on its item's page, to change its start, stop, total time, item, subtask, stats, or note, or to delete it. Changing the total keeps the start and moves the stop.
+Each stretch of logged time is a **session**. Besides the stopwatch, **Log time** on Home or the page of an item, section, or subsection adds one by typing its start and stop. Click any session, on Home or on its item's page, to change its start, stop, total time, item, subtask, stats, or note, or to delete it. Changing the total keeps the start and moves the stop.
 
 All times are Eastern, whatever time zone the device is in. A session that crosses midnight counts toward both days.
 
@@ -103,6 +111,8 @@ The browser talks straight to Supabase, and the database decides what is allowed
 
 **The stopwatch** isn't counting anywhere. Starting it saves a session with a start time and no stop time, and the screen shows the current time minus that start. Pomodoro only changes how that's shown, and a break is counted from the last session's stop time. Stopping it fills in the stop time. Both times come from the database's clock. A database rule allows only one session without a stop time.
 
+**General time** still belongs to an item underneath: a hidden one that each section or subsection gets the first time it's needed (`general_item` in the database). That way the stopwatch, calendar, and stats treat it like any other time.
+
 **Eastern time.** The database stores exact moments. `src/lib/time.ts` converts them to and from Eastern time, including the days when the clocks change, and splits sessions at midnight.
 
 ### Data
@@ -111,7 +121,7 @@ The browser talks straight to Supabase, and the database decides what is allowed
 |---|---|---|
 | `sections` | One section | name, order, archived date |
 | `subsections` | One optional group in a section | section, name, order, archived date |
-| `items` | One item in a section, or in one of its subsections | name, notes, links, due date, order, archived date |
+| `items` | One item in a section, or in one of its subsections | name, notes, links, due date, order, archived date, whether it holds general time |
 | `subtasks` | One checklist line in an item | name, done, order |
 | `sessions` | One stretch of time on an item | item, optional subtask, start, stop, note, Pomodoro or not |
 | `stat_definitions` | One custom stat on an item | name, unit, adds up or latest value |
@@ -142,7 +152,7 @@ src/
   lib/pomodoro.ts    the Pomodoro countdown and breaks
   lib/events.ts      loads calendar events and places them on the week
   lib/drag.ts        dragging a list into a new order
-  lib/places.ts      where items are, and whether they're archived
+  lib/places.ts      where items are, whether they're archived, and general time
   lib/colors.ts      section and calendar colors
   lib/export.ts      builds the export file
   lib/time.ts        Eastern time, durations, midnight splitting

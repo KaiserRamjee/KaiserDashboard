@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { byOrder, placeName } from '../lib/places'
+import { byOrder, generalKey, itemName, parseGeneralKey, placeName, resolveKey } from '../lib/places'
 import { statKey } from '../lib/stats'
 import { useStore } from '../lib/store'
 import { fromInput, toInput } from '../lib/time'
@@ -21,9 +21,9 @@ const splitTotal = (start: Moment, stop: Moment) => {
 
 type Props = { onClose: () => void } & ({ session: Session; itemId?: never } | { session?: never; itemId: string })
 
-/** Edits a session, or logs a new one on the given item. */
+/** Edits a session, or logs a new one on the given item, or on a key from generalKey. */
 export function SessionEditor({ session, itemId: newItemId, onClose }: Props) {
-  const { sections, items, subtasks, stats, data, saveSession, remove } = useStore()
+  const { sections, items, subtasks, stats, data, itemFor, saveSession, remove } = useStore()
 
   // What the session looked like when opened. Only fields changed from this are saved.
   const [original] = useState(session ?? null)
@@ -35,7 +35,8 @@ export function SessionEditor({ session, itemId: newItemId, onClose }: Props) {
   const [stop, setStop] = useState(() =>
     original ? exact(Date.parse(original.ended_at ?? original.started_at)) : exact(start.ms! + 60 * MINUTE))
   const [total, setTotal] = useState(() => splitTotal(start, stop)!)
-  const [itemId, setItemId] = useState(original?.item_id ?? newItemId!)
+  const [chosen, setItemId] = useState(original?.item_id ?? newItemId!)
+  const itemId = resolveKey(data.items, chosen)
   const [subtaskId, setSubtaskId] = useState(original?.subtask_id ?? '')
   const [note, setNote] = useState(original?.note ?? '')
   const [originalStats] = useState(useStatText(original?.id ?? null))
@@ -87,14 +88,21 @@ export function SessionEditor({ session, itemId: newItemId, onClose }: Props) {
     if (Object.keys(values).length === 0 && !statsChanged) return onClose()
 
     setBusy(true)
-    const saved = await saveSession(original?.id ?? null, values, statsChanged ? readStats(itemStats, statText) : null)
+    const id = values.item_id ? await itemFor(values.item_id) : null
+    if (id) values.item_id = id
+    const saved = (id || !values.item_id) && await saveSession(original?.id ?? null, values, statsChanged ? readStats(itemStats, statText) : null)
     setBusy(false)
     if (saved) onClose()
     else setError("That didn't save. Check your connection and try again.")
   }
 
   const itemSubtasks = subtasks.filter((s) => s.item_id === itemId)
-  const known = items.some((i) => i.id === itemId)
+  const places = sections.flatMap((s) => [
+    { section_id: s.id, subsection_id: null },
+    ...Object.values(data.subsections).filter((x) => x.section_id === s.id && !x.archived_at).sort(byOrder).map((x) => ({ section_id: s.id, subsection_id: x.id })),
+  ])
+  const general = Boolean(data.items[itemId]?.general || parseGeneralKey(itemId))
+  const known = items.some((i) => i.id === itemId) || places.some((p) => generalKey(data.items, p) === itemId)
 
   return (
     <Dialog title={original ? 'Edit session' : 'Log time'} onClose={onClose}>
@@ -120,18 +128,15 @@ export function SessionEditor({ session, itemId: newItemId, onClose }: Props) {
 
         <label className="block text-sm"><span className="mb-1 block text-muted">Item</span>
           <select className="field" value={itemId} onChange={(e) => { setItemId(e.target.value); setSubtaskId('') }}>
-            {!known && <option value={itemId}>{data.items[itemId]?.name}</option>}
-            {sections.flatMap((s) => [
-              { section_id: s.id, subsection_id: null },
-              ...Object.values(data.subsections).filter((x) => x.section_id === s.id).sort(byOrder).map((x) => ({ section_id: s.id, subsection_id: x.id })),
-            ]).map((place) => {
-              const options = items.filter((i) => i.section_id === place.section_id && i.subsection_id === place.subsection_id)
-              return options.length > 0 && (
-                <optgroup key={place.subsection_id ?? place.section_id} label={placeName(data, place)}>
-                  {options.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
-                </optgroup>
-              )
-            })}
+            {!known && <option value={itemId}>{itemName(data, data.items[itemId])}</option>}
+            {places.map((place) => (
+              <optgroup key={place.subsection_id ?? place.section_id} label={placeName(data, place)}>
+                {/* The place is in the name too, since the closed menu doesn't show the group. */}
+                <option value={generalKey(data.items, place)}>General · {placeName(data, place)}</option>
+                {items.filter((i) => i.section_id === place.section_id && i.subsection_id === place.subsection_id)
+                  .map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
+              </optgroup>
+            ))}
           </select>
         </label>
         {itemSubtasks.length > 0 && (
@@ -145,10 +150,10 @@ export function SessionEditor({ session, itemId: newItemId, onClose }: Props) {
         <StatFields definitions={itemStats} text={statText} onChange={setStatText} />
         {lost.length > 0 && (
           <p className="text-sm text-danger">
-            {data.items[itemId]?.name} doesn't track {lost.map((d) => d.name).join(' or ')}, so saving removes that from this session.
+            {general ? 'General time' : data.items[itemId]?.name} doesn't track {lost.map((d) => d.name).join(' or ')}, so saving removes that from this session.
           </p>
         )}
-        <label className="block text-sm"><span className="mb-1 block text-muted">Note</span>
+        <label className="block text-sm"><span className="mb-1 block text-muted">{general ? 'What was it?' : 'Note'}</span>
           <textarea className="field" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
 

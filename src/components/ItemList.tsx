@@ -21,7 +21,7 @@ export function ItemList({ section, subsection, now }: { section: Section; subse
   // Nothing can be added to or restored into something that's archived itself.
   const closed = Boolean(section.archived_at || subsection?.archived_at)
 
-  const here = Object.values(data.items).filter((i) => i.section_id === section.id && i.subsection_id === (subsection?.id ?? null))
+  const here = Object.values(data.items).filter((i) => !i.general && i.section_id === section.id && i.subsection_id === (subsection?.id ?? null))
   const list = here.filter((i) => !i.archived_at).sort(byOrder)
   const { row, handle } = useDragOrder(list.map((i) => i.id), (ids) => reorder('items', ids))
   const newestFirst = (a: { archived_at: string | null }, b: { archived_at: string | null }) => Date.parse(b.archived_at!) - Date.parse(a.archived_at!)

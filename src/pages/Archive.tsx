@@ -27,7 +27,7 @@ export function Archive() {
       inside: Object.values(data.items).filter((i) => i.subsection_id === s.id),
     })),
   ].filter((g) => g.archived_at)
-  const items = Object.values(data.items).filter((i) => archivedAt(data, i))
+  const items = Object.values(data.items).filter((i) => !i.general && archivedAt(data, i))
 
   const totals = useItemTotals(now)
 
@@ -35,7 +35,7 @@ export function Archive() {
   const text = useMemo(() => {
     const map: Record<string, string> = {}
     const put = (id: string, ...words: string[]) => { map[id] = `${map[id] ?? ''} ${words.join(' ')}`.toLowerCase() }
-    for (const i of Object.values(data.items)) put(i.id, i.name, i.notes, placeName(data, i), ...i.links.flatMap((l) => [l.label, l.url]))
+    for (const i of Object.values(data.items)) if (!i.general) put(i.id, i.name, i.notes, placeName(data, i), ...i.links.flatMap((l) => [l.label, l.url]))
     for (const s of subtasks) put(s.item_id, s.name)
     for (const s of sessions) if (s.note) put(s.item_id, s.note)
     return map
@@ -44,7 +44,9 @@ export function Archive() {
   const words = search.toLowerCase().split(/\s+/).filter(Boolean)
   const matches = (haystack: string) => words.every((w) => haystack.includes(w))
   const newest = (a: string, b: string) => Date.parse(b) - Date.parse(a)
-  const shownGroups = groups.filter((g) => matches(`${g.place} ${g.name}`.toLowerCase())).sort((a, b) => newest(a.archived_at!, b.archived_at!))
+  // General time isn't listed, so a match in its notes finds the section or subsection it's in.
+  const notes = (g: (typeof groups)[number]) => g.inside.filter((i) => i.general).map((i) => text[i.id] ?? '').join(' ')
+  const shownGroups = groups.filter((g) => matches(`${g.place} ${g.name} ${notes(g)}`.toLowerCase())).sort((a, b) => newest(a.archived_at!, b.archived_at!))
   const shownItems = items.filter((i) => matches(text[i.id])).sort((a, b) => newest(archivedAt(data, a)!, archivedAt(data, b)!))
 
   if (!groups.length && !items.length) {
@@ -66,8 +68,8 @@ export function Archive() {
         <section>
           <h2 className="heading">Sections</h2>
           <ul className="panel">{shownGroups.map((s) => {
-            const inside = s.inside
-            const time = inside.reduce((sum, i) => sum + (totals[i.id] ?? 0), 0)
+            const inside = s.inside.filter((i) => !i.general)
+            const time = s.inside.reduce((sum, i) => sum + (totals[i.id] ?? 0), 0)
             return (
               <Row key={s.id} to={`/${s.table.slice(0, -1)}/${s.id}`} name={s.name}
                 detail={[...(s.place ? [s.place] : []), `${inside.length} ${inside.length === 1 ? 'item' : 'items'}`, formatDuration(time), `Archived ${formatDayInline(dayOf(Date.parse(s.archived_at!)), today)}`]}>

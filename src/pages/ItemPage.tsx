@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { ArchiveButton, ArchivedNotice } from '../components/Archiving'
 import { Icon } from '../components/Icon'
 import { PlaceSelect } from '../components/PlaceSelect'
@@ -19,6 +19,8 @@ import { NotFound } from './NotFound'
 export function ItemPage() {
   const { id = '' } = useParams()
   const item = useStore().data.items[id]
+  // General time doesn't have a page of its own. It's on its section's or subsection's.
+  if (item?.general) return <Navigate to={item.subsection_id ? `/subsection/${item.subsection_id}` : `/section/${item.section_id}`} replace />
   // The key resets every field when moving between items.
   return item ? <ItemDetail key={id} item={item} /> : <NotFound />
 }

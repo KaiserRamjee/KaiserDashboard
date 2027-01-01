@@ -35,7 +35,7 @@ it('turns sessions into blocks, with a running one ending now', () => {
   const list = loggedEvents([
     s('before', 'a', '2026-12-26T09:00', '2026-12-26T10:00'), s('overnight', 'a', '2026-12-26T23:00', '2026-12-27T01:00'),
     s('running', 'a', '2026-12-28T14:00', null), s('gone', 'deleted', '2026-12-28T09:00', '2026-12-28T10:00'), s('after', 'a', '2027-01-03T00:00', '2027-01-03T01:00'),
-  ], items, at('2026-12-27T00:00'), at('2027-01-03T00:00'), at('2026-12-28T15:00'))
+  ], { items, sections: {}, subsections: {} }, at('2026-12-27T00:00'), at('2027-01-03T00:00'), at('2026-12-28T15:00'))
   expect(list.map((e) => [e.id, e.title, e.sectionId, formatWhen(e)])).toEqual([
     ['overnight', 'Strang', 'math', 'Dec 26, 11:00 PM to Dec 27, 1:00 AM'], ['running', 'Strang', 'math', '2:00 PM to 3:00 PM'],
   ])

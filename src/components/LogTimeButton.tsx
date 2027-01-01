@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { SessionEditor } from './SessionEditor'
 
-/** Logs time by typing the start and stop, starting from the given item. */
+/** Logs time by typing the start and stop, starting from the given item, or a key from generalKey. */
 export function LogTimeButton({ itemId }: { itemId: string }) {
   const [open, setOpen] = useState(false)
   return (

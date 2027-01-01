@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
+import { itemName } from './places'
 import { supabase } from './supabase'
 import { addDays, dayOf, formatShortDay, formatTime, toInput } from './time'
-import type { Item, Session } from './types'
+import type { Item, Section, Session, Subsection } from './types'
 
 /** One Google Calendar event. All-day ones have days for times, and end the day after their last. */
 export type CalendarEvent = { id: string; title: string; location: string; allDay: boolean; start: string; end: string }
@@ -68,14 +69,16 @@ export function eventsOn(events: CalendarEvent[], day: string) {
   return { allDay: here.filter(isLong), timed: here.filter((e) => !isLong(e)) }
 }
 
+type Names = { items: Record<string, Item>; sections: Record<string, Section>; subsections: Record<string, Subsection> }
+
 /** Logged sessions that touch a stretch of time. A running one ends now. */
-export function loggedEvents(sessions: Session[], items: Record<string, Item>, from: number, to: number, now: number): LoggedEvent[] {
+export function loggedEvents(sessions: Session[], data: Names, from: number, to: number, now: number): LoggedEvent[] {
   return sessions.flatMap((s) => {
-    const item = items[s.item_id]
+    const item = data.items[s.item_id]
     const start = Date.parse(s.started_at)
     const end = Math.max(start, s.ended_at ? Date.parse(s.ended_at) : now)
     if (!item || start >= to || end < from) return []
-    return [{ id: s.id, title: item.name, location: '', allDay: false, start: s.started_at, end: new Date(end).toISOString(), sectionId: item.section_id }]
+    return [{ id: s.id, title: itemName(data, item), location: '', allDay: false, start: s.started_at, end: new Date(end).toISOString(), sectionId: item.section_id }]
   })
 }
 

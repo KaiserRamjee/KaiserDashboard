@@ -16,6 +16,8 @@ export type Item = Row & {
   due_date: string | null
   sort_order: number
   archived_at: string | null
+  /** The hidden item that holds time logged on its section or subsection itself. */
+  general: boolean
 }
 
 export type Subtask = Row & { item_id: string; name: string; done: boolean; sort_order: number }

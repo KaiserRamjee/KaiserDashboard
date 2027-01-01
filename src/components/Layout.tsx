@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { useCurrent, useRemembered, useWide } from '../lib/hooks'
-import { placeName } from '../lib/places'
+import { itemName, placeName } from '../lib/places'
 import { clockFor, onBreak } from '../lib/pomodoro'
 import { useStore } from '../lib/store'
 import { BigTimer } from './BigTimer'
@@ -63,7 +63,7 @@ function TimerBar({ expand, onExpand }: { expand: RefObject<HTMLButtonElement | 
       <div className="mx-auto flex max-w-3xl items-center gap-2 px-4 py-3 sm:gap-4 md:px-8">
         <Link to={`/item/${current.item_id}`} className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{resting ? 'Break' : item?.name}</span>
-          <span className="block truncate text-xs text-muted">{resting ? item?.name : subtask?.name ?? placeName(data, item)}</span>
+          <span className="block truncate text-xs text-muted">{resting ? itemName(data, item) : subtask?.name ?? placeName(data, item)}</span>
         </Link>
         <button ref={expand} onClick={onExpand} title="Show it big"
           className={`group flex min-h-10 items-center gap-2 rounded-lg text-xl font-semibold tabular-nums ${clock.over ? 'text-accent-text' : ''}`}>
