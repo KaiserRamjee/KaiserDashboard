@@ -4,6 +4,7 @@ import { ArchivedNotice } from '../components/Archiving'
 import { GeneralTime, PlaceTotal } from '../components/GeneralTime'
 import { ItemList } from '../components/ItemList'
 import { AddForm, DragHandle, TimerButton } from '../components/ui'
+import { YearCalendar } from '../components/YearCalendar'
 import { useDragOrder } from '../lib/drag'
 import { useItemTotals, useNow } from '../lib/hooks'
 import { byOrder, endOf, generalKey } from '../lib/places'
@@ -33,6 +34,8 @@ export function SectionPage() {
       <Subsections key={id} section={section} now={now} />
       <ItemList section={section} now={now} />
       <GeneralTime place={place} now={now} />
+      {/* The key starts it at the newest week again when moving between sections. */}
+      <YearCalendar key={`year-${id}`} sectionId={id} />
     </div>
   )
 }

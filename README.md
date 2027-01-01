@@ -39,7 +39,7 @@ Press play on an item or a subtask to start timing it. A bar at the bottom shows
 For something useful that isn't worth its own item, such as a random video, press play next to the name of a section or subsection, or use **Log time** on its page. It counts as **General** time there.
 
 - Stopping it asks what it was. That's saved as the session's note, and it's fine to skip.
-- It counts in every total and in Stats, but it isn't an item, so it's never in the item lists or the number left to do. Its sessions are listed at the bottom of the section's or subsection's page.
+- It counts in every total and in Stats, but it isn't an item, so it's never in the item lists or the number left to do. Its sessions are listed on the section's or subsection's page, below the items.
 - If it turns into something bigger, make an item and move the session there by changing its **Item**.
 
 ### Logging and editing time
@@ -67,7 +67,7 @@ It only shows events. Adding and changing them happens in Google Calendar, and c
 
 **Stats** in the menu shows where the time went.
 
-- **The calendar** has a square for each day of the last year, brighter purple for more hours. Click one to see that day and its sessions.
+- **The calendar** has a square for each day of the last year, brighter purple for more hours. Click one to see that day and its sessions. Each section also has one at the bottom of its page for just its own time, subsections included. Clicking a day there opens the whole day in Stats.
 - **The pie chart** shows time per section for a day, week, month, or all time, with subsections listed under their section. Weeks start on Sunday. Archived sections still count.
 - **Unlogged time** is the time awake minus all logged time. Work outside those hours still counts as logged. It never goes below zero for a day, today only counts up to now, and days before the first logged session don't count.
 - **Usual hours** sets the normal wake-up and sleep time, 6am to 10pm to start. Changing it also changes past days that don't have their own hours. **Change hours** on a single day sets different times for just that day.

@@ -1,13 +1,12 @@
-import { useMemo, useState, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { Calendar } from '../components/Calendar'
+import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { ItemRow, DueDate } from '../components/ItemRow'
 import { LogTimeButton } from '../components/LogTimeButton'
 import { Sessions } from '../components/Sessions'
 import { DragHandle, Empty } from '../components/ui'
 import { Upcoming } from '../components/Upcoming'
 import { Week } from '../components/Week'
-import { logByDay } from '../lib/days'
+import { YearCalendar } from '../components/YearCalendar'
 import { useDragOrder } from '../lib/drag'
 import { BLOCKS, useHomeOrder, type Block } from '../lib/homeOrder'
 import { useNow } from '../lib/hooks'
@@ -97,7 +96,7 @@ export function Home() {
         ) : <Empty>Open a section, add an item, and press start. It will show up here.</Empty>}
       </section>
     ),
-    year: <HomeCalendar />,
+    year: <YearCalendar />,
   }
   // These two are short, so they share a row on a computer when they're next to each other.
   const paired = Math.abs(order.indexOf('due') - order.indexOf('recent')) === 1
@@ -138,20 +137,6 @@ function Arrange({ order, onChange }: { order: Block[]; onChange: (order: string
           <DragHandle name={BLOCKS[b]} {...handle(b)} />
         </li>
       ))}</ul>
-    </section>
-  )
-}
-
-/** Separate from Home so it isn't redrawn every second while the stopwatch runs. */
-function HomeCalendar() {
-  const { sessions, data } = useStore()
-  const navigate = useNavigate()
-  const now = useNow(false)
-  const log = useMemo(() => logByDay(sessions, data.items, now), [sessions, data.items, now])
-  return (
-    <section>
-      <h2 className="heading">Last 12 months</h2>
-      <Calendar log={log} today={dayOf(now)} selected={null} onSelect={(day) => navigate(`/stats?range=day&date=${day}`)} />
     </section>
   )
 }
