@@ -40,6 +40,28 @@ export function AddForm({ label, onAdd }: { label: string; onAdd: (name: string)
   )
 }
 
+/** A page's title, edited in place. It wraps, so a long name shows in full. */
+export function TitleField({ label, value, onChange, onBlur }: {
+  label: string; value: string; onChange: (e: { target: { value: string } }) => void; onBlur: () => void
+}) {
+  const same = 'col-start-1 row-start-1 min-w-0 rounded-lg border border-transparent px-2 py-1 text-2xl font-semibold break-words whitespace-pre-wrap'
+  return (
+    <div className="-mx-2 grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)]">
+      {/* A hidden copy of the text, which makes the box as tall as the name needs. */}
+      <div aria-hidden="true" className={`invisible ${same}`}>{value}{'\u200b'}</div>
+      <textarea aria-label={label} rows={1} maxLength={200} value={value} onBlur={onBlur}
+        // A name is one line of text, however many it wraps to.
+        onChange={(e) => onChange({ target: { value: e.target.value.replace(/[\r\n]+/g, ' ') } })}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+          e.preventDefault()
+          e.currentTarget.blur()
+        }}
+        className={`resize-none overflow-hidden bg-transparent hover:border-line focus:border-line ${same}`} />
+    </div>
+  )
+}
+
 /** The dots that drag a row up or down. Pass it handle() from useDragOrder. */
 export function DragHandle({ name, ...handle }: { name: string } & ComponentProps<'button'>) {
   return (

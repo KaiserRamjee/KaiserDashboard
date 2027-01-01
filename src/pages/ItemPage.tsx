@@ -6,7 +6,7 @@ import { PlaceSelect } from '../components/PlaceSelect'
 import { LogTimeButton } from '../components/LogTimeButton'
 import { Sessions } from '../components/Sessions'
 import { Stats } from '../components/Stats'
-import { AddForm, DeleteButton, DragHandle, Empty, TimerButton } from '../components/ui'
+import { AddForm, DeleteButton, DragHandle, Empty, TimerButton, TitleField } from '../components/ui'
 import { useDragOrder } from '../lib/drag'
 import { useAutosave, useNow } from '../lib/hooks'
 import { cleanUrl } from '../lib/links'
@@ -46,9 +46,8 @@ function ItemDetail({ item }: { item: Item }) {
           <Link to={`/section/${item.section_id}`} className="hover:text-text">{section?.name}</Link>
           {subsection && <> › <Link to={`/subsection/${subsection.id}`} className="hover:text-text">{subsection.name}</Link></>}
         </nav>
-        <div className="flex items-center gap-3">
-          <input aria-label="Item name" maxLength={200} {...name}
-            className="-mx-2 min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 text-2xl font-semibold hover:border-line focus:border-line" />
+        <div className="flex items-start gap-3">
+          <TitleField label="Item name" {...name} />
           {!archived && <TimerButton itemId={item.id} name={item.name} />}
         </div>
         <div className="my-2 flex min-h-10 items-center justify-between gap-4">

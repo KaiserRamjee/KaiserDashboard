@@ -2,7 +2,7 @@ import { Link, useParams } from 'react-router'
 import { ArchivedNotice } from '../components/Archiving'
 import { GeneralTime, PlaceTotal } from '../components/GeneralTime'
 import { ItemList } from '../components/ItemList'
-import { TimerButton } from '../components/ui'
+import { TimerButton, TitleField } from '../components/ui'
 import { useAutosave, useNow } from '../lib/hooks'
 import { generalKey } from '../lib/places'
 import { useStore } from '../lib/store'
@@ -31,9 +31,8 @@ function SubsectionDetail({ section, subsection }: { section: Section; subsectio
     <div className="space-y-6">
       <header>
         <Link to={`/section/${section.id}`} className="text-sm text-muted hover:text-text">{section.name}</Link>
-        <div className="flex items-center gap-3">
-          <input aria-label="Subsection name" maxLength={200} {...name}
-            className="-mx-2 min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 text-2xl font-semibold hover:border-line focus:border-line" />
+        <div className="flex items-start gap-3">
+          <TitleField label="Subsection name" {...name} />
           {!archived && <TimerButton itemId={generalKey(data.items, place)} name={subsection.name} />}
         </div>
         <PlaceTotal place={place} now={now} archived={archived} />
